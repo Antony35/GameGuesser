@@ -1,0 +1,379 @@
+/* Gameplay screens: round grid, timer, and end of session recap. */
+
+/*
+ * A cover is taller than it is wide: laid out full width it pushes the answer
+ * field below the fold, and a player who has to scroll to type loses seconds
+ * that count. The round screen is therefore driven by the viewport height —
+ * the cover takes what is available, the controls sit beside it.
+ */
+.round {
+    --stage-height: min(calc(100dvh - 15rem), 620px);
+
+    display: grid;
+    grid-template-columns: calc(var(--stage-height) * 3 / 4) minmax(280px, 1fr);
+    gap: 2rem;
+    align-items: start;
+}
+
+/* The landing page needs its breathing room, a round screen needs the height. */
+body:has(.round) .site-main {
+    padding-block: 1.5rem 2rem;
+}
+
+.round__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: sticky;
+    top: 5rem;
+}
+
+/* Header and progress */
+
+.round__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.round__step,
+.round__score {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.round__step strong,
+.round__score strong {
+    color: var(--color-text);
+    font-size: 1.15rem;
+}
+
+.progress {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.progress__step {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+}
+
+.progress__step--found {
+    border-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.progress__step--failed,
+.progress__step--skipped {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+}
+
+.progress__step.is-current {
+    border-color: var(--color-accent-bright);
+    color: var(--color-text);
+    box-shadow: 0 0 0 3px rgb(124 92 255 / 25%);
+}
+
+/* Timer */
+
+.timer {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--color-surface-raised);
+    overflow: hidden;
+}
+
+.timer__bar {
+    height: 100%;
+    width: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-accent-bright));
+    /* Matches the 100 ms tick of the Stimulus controller, so the bar slides
+       instead of stepping. */
+    transition: width 100ms linear;
+}
+
+.timer__legend {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.timer__legend strong {
+    color: var(--color-accent-bright);
+}
+
+/* Cover and reveal grid */
+
+.cover {
+    position: relative;
+    /* Height first, width derived: the grid column is sized from the same value. */
+    height: var(--stage-height);
+    aspect-ratio: 3 / 4;
+    margin-inline: auto;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    background: var(--color-surface);
+}
+
+.cover__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cover__grid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    /* 5x5 comes from %app.round.tiles%; the two values move together. */
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+}
+
+.tile {
+    background: var(--color-surface-raised);
+    border: 1px solid rgb(0 0 0 / 25%);
+    transition: opacity 400ms ease, transform 400ms ease;
+}
+
+.tile--revealed {
+    opacity: 0;
+    transform: scale(1.15);
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tile,
+    .timer__bar {
+        transition: none;
+    }
+}
+
+/* Answer form */
+
+.answer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+}
+
+.answer__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.answer__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+}
+
+.answer__input {
+    width: 100%;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.answer__input::placeholder {
+    color: var(--color-text-muted);
+}
+
+.answer__feedback {
+    min-height: 1.5rem;
+    margin: 0;
+    color: var(--color-warning);
+}
+
+/* End of round panel */
+
+.outcome {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+}
+
+.outcome p {
+    margin: 0;
+}
+
+.outcome .btn {
+    margin-top: 0.75rem;
+    justify-content: center;
+}
+
+.outcome__verdict {
+    margin: 0 0 0.5rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+.outcome__title strong {
+    color: var(--color-accent-bright);
+}
+
+.outcome__score strong {
+    color: var(--color-success);
+    font-size: 1.2rem;
+}
+
+/*
+ * Narrow screens: the columns stack. The cover is then driven by its width
+ * instead of its height, so it can never spill out of the viewport.
+ */
+@media (max-width: 900px) {
+    .round {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+    }
+
+    .round__panel {
+        position: static;
+    }
+
+    .cover {
+        height: auto;
+        width: min(100%, calc(50dvh * 3 / 4));
+    }
+}
+
+/* Session recap */
+
+/* Same intent as the round screen: the whole recap has to fit on one screen. */
+.result {
+    max-width: 720px;
+    margin-inline: auto;
+    text-align: center;
+}
+
+body:has(.result) .site-main {
+    padding-block: 1.5rem 2rem;
+}
+
+.result__eyebrow {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+}
+
+.result__score {
+    margin: 0.25rem 0;
+    font-size: clamp(1.8rem, 4vw, 2.4rem);
+}
+
+.result__score span {
+    font-size: 1.1rem;
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.result__summary {
+    margin-bottom: 1.25rem;
+    color: var(--color-text-muted);
+}
+
+.recap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+/* One row per round: number, title, how it ended, points. */
+.recap__item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.recap__number {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.recap__title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recap__points {
+    min-width: 4.5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.recap__status {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    white-space: nowrap;
+}
+
+/* Narrow screens: the status drops under the title rather than squeezing it. */
+@media (max-width: 560px) {
+    .recap__item {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: 0.15rem 0.75rem;
+    }
+
+    .recap__status {
+        grid-column: 2 / -1;
+    }
+
+    .recap__title {
+        white-space: normal;
+    }
+}
+
+.recap__item--found .recap__points { color: var(--color-success); }
+.recap__item--failed .recap__points,
+.recap__item--skipped .recap__points { color: var(--color-danger); }
+
+.result__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}

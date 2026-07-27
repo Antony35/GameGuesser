@@ -1,0 +1,107 @@
+{% extends 'base.html.twig' %}
+
+{# The title of the game is not available in this template on purpose: the
+   controller never passes the Game entity, only scalars. It arrives in the JSON
+   of the answer, once the round is closed. #}
+
+{% block title %}Manche {{ round_number }} — GameGuesser{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/game.css') }}">
+{% endblock %}
+
+{% block body %}
+    <section class="round"
+             data-controller="reveal"
+             data-reveal-tiles-value="{{ tiles }}"
+             data-reveal-interval-value="{{ interval }}"
+             data-reveal-duration-value="{{ duration }}"
+             data-reveal-revealed-value="{{ revealed_tiles }}"
+             data-reveal-remaining-value="{{ remaining_seconds }}"
+             data-reveal-order-value="{{ reveal_order|json_encode }}"
+             data-reveal-base-score-value="{{ base_score }}"
+             data-reveal-penalty-value="{{ penalty_per_tile }}"
+             data-reveal-answer-url-value="{{ path('app_play_answer', {session: session_id, number: round_number}) }}"
+             data-reveal-skip-url-value="{{ path('app_play_skip', {session: session_id, number: round_number}) }}">
+
+        {# Left column: the cover only, so it can take all the height available. #}
+        <div class="round__stage">
+            <div class="cover">
+                <img class="cover__image"
+                     src="{{ path('app_play_image', {session: session_id, number: round_number}) }}"
+                     alt="Jaquette du jeu à deviner, masquée par une grille">
+
+                {# Purely decorative: the tiles carry no information, hence aria-hidden.
+                   No coordinates either: CSS Grid places them in document order, and
+                   the controller addresses them by that same order. #}
+                <div class="cover__grid" aria-hidden="true">
+                    {% for _ in 1..tiles %}
+                        <span class="tile" data-reveal-target="tile"></span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        {# Right column: everything the player reads and types, always in view. #}
+        <div class="round__panel">
+            <header class="round__header">
+                <p class="round__step">Manche <strong>{{ round_number }}</strong> / {{ rounds_total }}</p>
+                <p class="round__score">
+                    Score&nbsp;: <strong data-reveal-target="sessionScore">{{ session_score }}</strong>
+                </p>
+            </header>
+
+            <ol class="progress" aria-label="Progression de la partie">
+                {% for step in progress %}
+                    <li class="progress__step progress__step--{{ step.status }}{{ step.current ? ' is-current' : '' }}">
+                        <span class="visually-hidden">Manche {{ step.number }} : {{ step.label }}</span>
+                        <span aria-hidden="true">{{ step.number }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+
+            <div class="timer">
+                <div class="timer__bar" data-reveal-target="timerBar"></div>
+            </div>
+
+            <p class="timer__legend" aria-live="off">
+                <span data-reveal-target="clock">{{ remaining_seconds|round(0, 'floor') }}</span>&nbsp;s ·
+                <span data-reveal-target="tileCount">{{ revealed_tiles }}</span>/{{ tiles }} cases<br>
+                <strong data-reveal-target="potential">{{ potential_score }}</strong> pts en jeu
+            </p>
+
+            <form class="answer"
+                  method="post"
+                  action="{{ path('app_play_answer', {session: session_id, number: round_number}) }}"
+                  data-reveal-target="form"
+                  data-action="reveal#submit">
+                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+
+                <label class="visually-hidden" for="answer">Titre du jeu</label>
+                <input id="answer"
+                       name="answer"
+                       type="text"
+                       class="answer__input"
+                       placeholder="Titre du jeu…"
+                       autocomplete="off"
+                       autocapitalize="off"
+                       spellcheck="false"
+                       data-reveal-target="input">
+
+                <div class="answer__actions">
+                    <button type="submit" class="btn btn--primary">Valider</button>
+                    <button type="button" class="btn btn--ghost" data-action="reveal#skip">Je ne sais pas</button>
+                </div>
+            </form>
+
+            <p class="answer__feedback" role="status" data-reveal-target="feedback"></p>
+
+            <div class="outcome" data-reveal-target="outcome" hidden>
+                <p class="outcome__verdict" data-reveal-target="verdict"></p>
+                <p class="outcome__title">C'était&nbsp;: <strong data-reveal-target="answerTitle"></strong></p>
+                <p class="outcome__score"><strong data-reveal-target="roundScore"></strong> points pour cette manche</p>
+                <a class="btn btn--primary" data-reveal-target="next" href="#">Manche suivante</a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

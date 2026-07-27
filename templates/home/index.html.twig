@@ -11,11 +11,14 @@
             Plus tu réponds tôt, plus tu marques de points.
         </p>
 
-        {# Batch 3 will replace this with a <form method="post" action="{{ path('app_play_start') }}">:
-           starting a session writes to the database, so it must never be a GET. #}
-        <button class="btn btn--primary btn--large" type="button" disabled>
-            Jouer — disponible bientôt
-        </button>
+        {# A form and not a link: starting a session writes to the database, and
+           Turbo Drive prefetches links on hover, which would create ghost sessions. #}
+        <form method="post" action="{{ path('app_play_start') }}">
+            <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+            <button class="btn btn--primary btn--large" type="submit">
+                Jouer
+            </button>
+        </form>
     </section>
 
     <section class="rules">
@@ -29,7 +32,7 @@
             <li>
                 <span class="rules__step">2</span>
                 <h3>{{ round_duration }} secondes</h3>
-                <p>Une case se dévoile toutes les {{ (round_duration / round_tiles)|number_format(1, ',') }} secondes.</p>
+                <p>Une case se dévoile toutes les {{ reveal_interval|number_format(1, ',') }} secondes.</p>
             </li>
             <li>
                 <span class="rules__step">3</span>

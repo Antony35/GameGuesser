@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\Game;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Game> */
@@ -29,29 +30,21 @@ class GameRepository extends ServiceEntityRepository
     /**
      * Random pick of playable games, used to build the rounds of a session.
      *
-     * @param list<int> $excludedIds games already drawn in the same session
+     * The draw itself guarantees the absence of duplicates: one row can only come
+     * out once of a single SELECT.
      *
      * @return list<Game>
      */
-    public function pickRandom(int $count, array $excludedIds = []): array
+    public function pickRandom(int $count): array
     {
         // Native SQL: DQL has no RANDOM(), and shuffling in PHP would mean loading
         // the whole table to keep five rows. ORDER BY RANDOM() is PostgreSQL syntax.
-        $sql = 'SELECT id FROM game WHERE local_image IS NOT NULL';
-        $parameters = ['count' => $count];
-
-        if ([] !== $excludedIds) {
-            $sql .= ' AND id NOT IN (:excluded)';
-            $parameters['excluded'] = $excludedIds;
-        }
-
-        $sql .= ' ORDER BY RANDOM() LIMIT :count';
-
         $ids = $this->getEntityManager()->getConnection()
-            ->executeQuery($sql, $parameters, [
-                'excluded' => \Doctrine\DBAL\ArrayParameterType::INTEGER,
-                'count' => \Doctrine\DBAL\ParameterType::INTEGER,
-            ])
+            ->executeQuery(
+                'SELECT id FROM game WHERE local_image IS NOT NULL ORDER BY RANDOM() LIMIT :count',
+                ['count' => $count],
+                ['count' => ParameterType::INTEGER],
+            )
             ->fetchFirstColumn();
 
         if ([] === $ids) {
@@ -72,21 +65,5 @@ class GameRepository extends ServiceEntityRepository
         }
 
         return array_map(static fn (int $id): Game => $byId[$id], $ids);
-    }
-
-    /** @return list<Game> */
-    public function findAllWithRelations(): array
-    {
-        /** @var list<Game> $games */
-        $games = $this->createQueryBuilder('g')
-            // addSelect on the joins avoids one extra query per game (N+1) when
-            // the template iterates over genres and platforms.
-            ->leftJoin('g.genres', 'genre')->addSelect('genre')
-            ->leftJoin('g.platforms', 'platform')->addSelect('platform')
-            ->orderBy('g.title', 'ASC')
-            ->getQuery()
-            ->getResult();
-
-        return $games;
     }
 }

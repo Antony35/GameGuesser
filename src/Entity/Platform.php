@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: PlatformRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_platform_name', columns: ['name'])]
 #[ORM\UniqueConstraint(name: 'uniq_platform_rawg_id', columns: ['rawg_id'])]
-class Platform implements \Stringable
+final class Platform implements \Stringable
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

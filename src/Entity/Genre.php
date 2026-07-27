@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: GenreRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_genre_name', columns: ['name'])]
 #[ORM\UniqueConstraint(name: 'uniq_genre_rawg_id', columns: ['rawg_id'])]
-class Genre implements \Stringable
+final class Genre implements \Stringable
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]

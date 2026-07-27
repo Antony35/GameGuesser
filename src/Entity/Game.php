@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_game_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_game_rawg_id', columns: ['rawg_id'])]
-class Game implements \Stringable
+final class Game implements \Stringable
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -62,36 +62,18 @@ class Game implements \Stringable
         $this->platforms = new ArrayCollection();
     }
 
-    public function addGenre(Genre $genre): static
+    public function addGenre(Genre $genre): void
     {
         if (!$this->genres->contains($genre)) {
             $this->genres->add($genre);
         }
-
-        return $this;
     }
 
-    public function removeGenre(Genre $genre): static
-    {
-        $this->genres->removeElement($genre);
-
-        return $this;
-    }
-
-    public function addPlatform(Platform $platform): static
+    public function addPlatform(Platform $platform): void
     {
         if (!$this->platforms->contains($platform)) {
             $this->platforms->add($platform);
         }
-
-        return $this;
-    }
-
-    public function removePlatform(Platform $platform): static
-    {
-        $this->platforms->removeElement($platform);
-
-        return $this;
     }
 
     public function isPlayable(): bool

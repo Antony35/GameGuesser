@@ -17,8 +17,9 @@ Les données des jeux (titre, image, genre, année, plateforme...) proviennent d
 - L'image du jeu est découpée en une grille **fixe de 5×5 = 25 cases**.
 - Toutes les cases sont initialement masquées (overlay CSS : une grille de 25 `<div>` opaques au-dessus de l'image).
 - **Durée totale de la manche : 45 secondes**, soit **une case révélée toutes les 1,8 s** (`45 / 25`).
-- L'ordre de révélation des cases est **aléatoire côté client** (le serveur ne raisonne que sur le *nombre* de cases révélées, jamais sur lesquelles — inutile de le persister).
+- L'ordre de révélation des cases est **calculé par le serveur** à partir de l'`id` de la manche (permutation déterministe, `RevealCalculator::revealOrder()`), et transmis au client en `data-*`. Le serveur ne raisonne toujours que sur le *nombre* de cases pour le score ; l'ordre est déterministe pour une raison de jeu, pas de score : tiré côté client, un simple F5 le redistribuerait jusqu'à découvrir la zone intéressante de la jaquette.
 - Le joueur répond via un **champ texte libre** avec tolérance orthographique (voir [§2.2](#22-validation-de-la-réponse--champ-libre-avec-tolérance)).
+- **Les essais sont illimités et une mauvaise réponse ne coûte rien** : seul le temps écoulé fait baisser le score. La manche reste ouverte jusqu'à la bonne réponse, l'abandon ou le délai.
 - Bouton **"Je ne sais pas"** : passe immédiatement la manche → révèle l'image complète + le titre, score = 0, manche suivante.
 - Si les 45 s s'écoulent sans réponse correcte → même comportement (0 point, réponse affichée), passage automatique à la manche suivante.
 
@@ -36,7 +37,7 @@ Deux modes de jeu sont prévus à terme (texte libre / QCM), on démarre avec le
 4. suppression de la ponctuation, réduction des espaces multiples, trim ;
 5. suppression d'un article en début de chaîne (`the `, `le `, `la `, `les `).
 
-**Étape 2 — Candidats acceptables.** Un titre à sous-titre doit pouvoir être trouvé par son sous-titre seul. Le titre en base est découpé sur `:`, `-`, `–`, et chaque segment normalisé (plus le titre complet) devient un **candidat** :
+**Étape 2 — Candidats acceptables.** Un titre à sous-titre doit pouvoir être trouvé par son sous-titre seul. Le titre en base est découpé sur `:`, `–`, `—`, et chaque segment normalisé (plus le titre complet) devient un **candidat** :
 
 ```
 "The Legend of Zelda: Breath of the Wild"
@@ -47,6 +48,8 @@ Deux modes de jeu sont prévus à terme (texte libre / QCM), on démarre avec le
 
 Les segments de moins de 4 caractères après normalisation sont écartés (évite d'accepter `"II"` pour `"Portal II"`).
 
+> **Le trait d'union simple `-` n'est pas un séparateur.** Dans les titres de jeux il relie presque toujours un mot composé (`Half-Life 2`) plutôt qu'il n'introduit un sous-titre. Découper dessus produirait le candidat `"half"` — 4 caractères, donc retenu — et une saisie `half` suffirait à valider la manche. Seuls `:` et les tirets longs `–` / `—` séparent.
+
 **Étape 3 — Distance de Levenshtein** entre la saisie normalisée et chaque candidat, avec un **seuil proportionnel à la longueur du candidat** :
 
 | Longueur du candidat | Fautes tolérées |
@@ -56,7 +59,11 @@ Les segments de moins de 4 caractères après normalisation sont écartés (évi
 | 11 à 15 caractères | 2 |
 | > 15 caractères | 3 |
 
-**Garde-fou numérique** : si la saisie et le candidat ne diffèrent **que par des chiffres** (`final fantasy 7` vs `final fantasy 8`), le seuil est **plafonné à 0**. Sans cela, le seuil de 3 sur un titre long accepterait un opus pour un autre.
+**Garde-fou numérique** : la suite des chiffres de la saisie et celle du candidat doivent être **rigoureusement identiques**, sinon le candidat est rejeté avant même le calcul de distance. Sans cela, le seuil de 3 sur un titre long accepterait un opus pour un autre.
+
+Cette règle est volontairement plus stricte que « les deux chaînes ne diffèrent que par des chiffres », qui laissait passer le cas mixte : `final fantasi 8` contre `final fantasy 7` comporte une faute de frappe **et** un chiffre différent, la règle ne s'appliquait donc pas, le seuil de 3 s'appliquait, la distance valait 2 — et FF8 était accepté pour FF7. Comme la conversion des chiffres romains a lieu avant, `final fantasy vii` et `final fantasy 7` restent équivalents.
+
+Contrepartie assumée : un joueur qui ajoute un numéro à un titre qui n'en a pas (`dark souls 2` pour `Dark Souls`) est refusé. Le numéro d'opus fait partie de ce que le joueur doit savoir.
 
 La réponse est acceptée si **au moins un candidat** satisfait son seuil.
 
@@ -94,6 +101,10 @@ score = max(0, 1000 - 40 * revealedTiles)
 | Manche déjà terminée | Toute nouvelle soumission est rejetée (409) — empêche de rejouer une manche pour améliorer son score. |
 
 **Anti-spoiler de l'image** : les URLs RAWG contiennent le slug du jeu (`media.rawg.io/.../the-witcher-3.jpg`) — l'inspecteur du navigateur donnerait la réponse. L'image est donc servie par une **route proxy à URL neutre** : `GET /play/{session}/round/{number}/image`. À l'import, la couverture est téléchargée dans un répertoire **non public** (`var/covers/{rawgId}.jpg`) ; le proxy la renvoie en `BinaryFileResponse` (repli : streaming via HttpClient si le fichier local est absent).
+
+**Une seule manche est atteignable à la fois** : `GET /play/{session}/round/{number}` redirige vers la manche en cours si le numéro demandé n'est pas le sien. Sans cette garde, revenir sur une manche close redonnerait 45 s de jaquette, et sauter en avant permettrait de démarrer les cinq manches en parallèle.
+
+**Précision de l'horloge** : Doctrine mappe `datetime_immutable` sur `TIMESTAMP(0)`, sans microsecondes. `Round.startedAt` est donc volontairement calé sur la **seconde entière suivante** — sinon la valeur relue à la requête suivante différerait de celle qui a servi à rendre la page, d'un écart pouvant atteindre 1 s là où la grâce n'en tolère que 0,3. Arrondir vers le haut met la fraction restante du côté du joueur.
 
 **Contrôle d'accès (IDOR)** : une `GameSession` est accessible uniquement par son propriétaire. Un **Voter** `GameSessionVoter` (attribut `PLAY`) autorise si `session.user === user` (joueur connecté) **ou** `session.sessionId === request.session.id` (invité). Sans ce contrôle, changer `{session}` dans l'URL donnerait accès aux parties d'autrui.
 
@@ -162,7 +173,7 @@ Un jeu **sans image exploitable est inutilisable** par le jeu : ces jeux sont é
 - `sessionId` (string, nullable — rattachement d'une partie d'invité, cf. `GameSessionVoter`)
 - `totalScore` (int — somme des manches, figée à la clôture)
 - `startedAt`, `endedAt` (nullable)
-- `status` : **enum PHP** `GameSessionStatus { InProgress, Finished, Abandoned }`
+- `status` : **enum PHP** `GameSessionStatus { InProgress, Finished }` — le cas `Abandoned` est prévu mais **pas encore écrit** : rien ne l'affecte avant la purge des parties d'invités du lot 8. La colonne est un `VARCHAR` sans contrainte d'énumération côté SQL, l'ajouter ne demandera donc pas de migration.
 - relation **OneToMany** vers `Round` (`orderBy: {number: ASC}`, `cascade: persist`)
 
 ### `Round` (une manche)
@@ -215,10 +226,11 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 ## 6. Services métier (logique isolée, hors contrôleurs)
 
 - **`GameImportService`** : appelle l'API RAWG (`HttpClient`), mappe le JSON vers `Game` / `Genre` / `Platform`, télécharge la couverture dans `var/covers/`, ignore les doublons (`rawgId`) et les jeux sans image, persiste. Utilisé **à l'identique** par la commande console et par le contrôleur admin. Retourne un DTO `ImportResult { imported, skipped, errors }`.
+- **`GameRules`** : les cinq nombres qui définissent le jeu (durée, cases, grâce, score de base, manches par partie), lus une seule fois depuis les `parameters` et validés une seule fois. Tous les services ci-dessous le reçoivent au lieu de réinjecter les paramètres un par un.
 - **`AnswerValidator`** : normalisation + candidats + Levenshtein ([§2.2](#22-validation-de-la-réponse--champ-libre-avec-tolérance)). Sans dépendance externe.
 - **`ScoreCalculator`** : score d'une manche à partir du nombre de cases révélées ([§2.3](#23-scoring)).
-- **`RevealCalculator`** : convertit un temps écoulé en nombre de cases révélées (`floor`, grâce de 300 ms, plafond 25) — c'est la pièce anti-triche, isolée pour être testée.
-- **`GameSessionManager`** : orchestration — tirage aléatoire de 5 jeux distincts (`ORDER BY RANDOM()` côté SQL, exclusion des jeux sans image), création des manches numérotées, enregistrement d'une réponse, calcul du score total, transitions de statut, clôture des manches restées `InProgress` au-delà du délai.
+- **`RevealCalculator`** : convertit un temps écoulé en nombre de cases révélées (`floor`, grâce de 300 ms, plafond 25) — c'est la pièce anti-triche, isolée pour être testée. Il ne lit jamais l'horloge : l'instant lui est toujours passé en argument.
+- **`GameSessionManager`** : orchestration — tirage aléatoire de 5 jeux distincts (`ORDER BY RANDOM()` côté SQL, exclusion des jeux sans image), création des manches numérotées, enregistrement d'une réponse, calcul du score total, transitions de statut, clôture des manches restées `InProgress` au-delà du délai. C'est **le seul point du projet qui lit l'heure**, via `ClockInterface` injectée : les tests substituent un `MockClock` et décrivent le temps écoulé au lieu de l'attendre.
 
 *(L'ancien `ImageGridService` est supprimé : il servait à faire varier la grille "selon la difficulté", ce qui contredit la décision d'une grille fixe 5×5. Aucune notion de difficulté n'existe dans le projet.)*
 
@@ -287,8 +299,18 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 
 Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour beaucoup de valeur :
 
-- **Unitaires** (sans base) : `AnswerValidator` (accents, articles, sous-titres, chiffres romains, garde-fou numérique, seuils limites), `ScoreCalculator` (0 / 25 cases / bornes), `RevealCalculator` (grâce, plafond).
-- **Fonctionnels** (`WebTestCase`) : accès refusé à `/admin/*` sans `ROLE_ADMIN`, accès refusé à la partie d'un autre joueur (le test qui prouve que l'IDOR est fermé), inscription puis connexion.
+- **Unitaires** (sans base) : `AnswerValidator` (accents, articles, sous-titres, chiffres romains, garde-fou numérique, seuils limites), `ScoreCalculator` (0 / 25 cases / bornes), `RevealCalculator` (grâce, plafond), `GameRules` (invariants refusés au démarrage), les transitions de `Round` et `GameSession`, et `GameSessionManager` sur `MockClock` (réponse juste, réponse fausse, hors délai, abandon vs timeout, manche déjà close, clôture au retour sur l'onglet).
+- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. À venir avec le lot 4 : accès refusé à `/admin/*` sans `ROLE_ADMIN`, inscription puis connexion.
+
+Les tests fonctionnels ont besoin de la base de test et des identifiants du conteneur Docker. Ils se lancent donc **par la CLI Symfony**, comme les commandes console :
+
+```bash
+symfony console doctrine:database:create --env=test --if-not-exists
+symfony console doctrine:migrations:migrate --env=test --no-interaction
+symfony php vendor/bin/phpunit
+```
+
+`.env.local` n'est volontairement pas chargé en environnement `test` (Symfony garantit ainsi des tests reproductibles) : `vendor/bin/phpunit` seul retomberait sur les identifiants d'exemple de `.env`. Aucune base n'est polluée pour autant — chaque test fonctionnel ouvre une transaction et la rejoue à l'envers.
 
 ---
 
@@ -331,6 +353,13 @@ Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour b
 - ✅ Barème **linéaire** : `max(0, 1000 - 40 × revealedTiles)`, pas de bonus séparé.
 - ✅ **Serveur autoritaire** : `Round.startedAt` en base, cases et score recalculés côté serveur, titre jamais envoyé avant la fin, image servie par un proxy à URL neutre.
 - ✅ **Parties d'invités persistées** (`utilisateur = null`, rattachées à la session), exclues du classement et de l'historique, purgeables par commande.
+- ✅ **Ordre de révélation déterministe côté serveur**, dérivé de l'id de la manche : stable au rechargement, différent d'une manche à l'autre ([§2.1](#21-révélation-de-limage)).
+- ✅ **Essais illimités sans pénalité** : le temps est la seule monnaie du score.
+- ✅ **Écran intermédiaire entre deux manches** : le titre, la jaquette complète et le score s'affichent, le joueur passe à la suite par un bouton — c'est là qu'on apprend les jeux qu'on ne connaissait pas.
+- ✅ **Un seul endpoint pour l'abandon et le délai** (`POST …/skip`) : le serveur compare le temps écoulé à la durée de la manche pour trancher entre `Skipped` et `Failed`, le client ne le déclare pas.
+- ✅ **Une seule source pour les règles du jeu** : `GameRules` porte les cinq nombres et leurs invariants ; les services et contrôleurs le reçoivent au lieu de réinjecter les `parameters` chacun de leur côté. Une règle ne se recalcule jamais dans un template.
+- ✅ **Le temps est une dépendance, pas un effet de bord** : `GameSessionManager` reçoit `ClockInterface`, `RevealCalculator` et les entités reçoivent l'instant en argument. Personne n'appelle `new \DateTimeImmutable()` en cachette, donc tout est testable à la seconde près.
+- ✅ **Entités `final`** : Doctrine 3.6 sur PHP 8.4 utilise les *lazy objects* natifs, il n'y a plus de proxy généré à hériter.
 - ✅ `Genre` / `Platform` : vraies entités Doctrine en ManyToMany avec `Game`.
 - ✅ Priorité "aller plus loin" : panel admin + commande d'import RAWG.
 - ✅ Stack figée : Symfony 8.1, PHP 8.4, PostgreSQL 16, AssetMapper (cf. [§10](#10-stack-technique-état-réel-du-projet)).
@@ -340,6 +369,7 @@ Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour b
 - Ajouter ou non `symfony/ux-twig-component` (vs `{% include %}` partout) — [§9](#9-composants-twig--héritage).
 - Durée de rétention des parties d'invités avant purge (proposition : 7 jours).
 - Nombre de manches par partie : 5 (paramétrable via `services.yaml`) — à confirmer une fois le jeu jouable.
+- Un échec de jeton CSRF sur une route de jeu remonte en 401 (le pare-feu traduit « refusé » en « authentifie-toi » pour un anonyme) au lieu de 403 ; l'attribut `IsCsrfTokenValid` n'a pas d'option `statusCode`, contrairement à `IsGranted`. À traiter avec les pages d'erreur du lot 8.
 
 ## LINTER
 ### PHP CS 
