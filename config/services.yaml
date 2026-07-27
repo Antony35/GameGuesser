@@ -7,6 +7,17 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Game rules. Single source of truth: these values are injected into the
+    # services and controllers that need them, never hardcoded in PHP or JS.
+    app.round.duration: 45          # seconds per round
+    app.round.tiles: 25             # 5x5 reveal grid
+    app.round.grace_period: 0.3     # seconds tolerated for network latency
+    app.score.base: 1000            # score of a round answered with 0 tile revealed
+    app.session.rounds: 5           # rounds per game session
+
+    # Covers live outside public/ on purpose: their file name would leak the answer,
+    # so they are only reachable through the neutral proxy route.
+    app.covers_dir: '%kernel.project_dir%/var/covers'
 
 services:
     # default configuration for services in *this* file

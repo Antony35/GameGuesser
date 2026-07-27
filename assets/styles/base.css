@@ -1,0 +1,167 @@
+/* Design tokens, reset and shared UI primitives (buttons, forms, badges). */
+
+:root {
+    color-scheme: dark;
+
+    --color-bg: #0f1117;
+    --color-surface: #171a23;
+    --color-surface-raised: #1f2430;
+    --color-border: #2a3040;
+    --color-text: #e6e9f0;
+    --color-text-muted: #9aa3b8;
+
+    --color-accent: #7c5cff;
+    --color-accent-bright: #9d84ff;
+    --color-success: #34d399;
+    --color-warning: #fbbf24;
+    --color-danger: #f87171;
+
+    --radius: 10px;
+    --radius-lg: 18px;
+    --shadow: 0 10px 30px rgb(0 0 0 / 35%);
+    --content-width: 1080px;
+    --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --transition: 150ms ease;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--color-text);
+    background:
+        radial-gradient(900px 500px at 15% -10%, rgb(124 92 255 / 18%), transparent 60%),
+        radial-gradient(700px 400px at 100% 0%, rgb(52 211 153 / 10%), transparent 55%),
+        var(--color-bg);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+    line-height: 1.2;
+    margin: 0 0 0.5em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+h1 { font-size: clamp(1.9rem, 4vw, 2.9rem); }
+h2 { font-size: clamp(1.4rem, 2.5vw, 1.85rem); }
+h3 { font-size: 1.05rem; }
+
+p { margin: 0 0 1rem; }
+
+a {
+    color: var(--color-accent-bright);
+    text-decoration: none;
+    transition: color var(--transition);
+}
+
+a:hover { color: var(--color-text); }
+
+:focus-visible {
+    outline: 2px solid var(--color-accent-bright);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+/* Buttons */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition), transform var(--transition);
+}
+
+.btn:hover:not(:disabled) {
+    background: var(--color-border);
+    transform: translateY(-1px);
+}
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.btn--primary {
+    background: linear-gradient(135deg, var(--color-accent), var(--color-accent-bright));
+    border-color: transparent;
+    color: #fff;
+}
+
+.btn--primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--color-accent-bright), var(--color-accent));
+}
+
+.btn--large {
+    padding: 0.9rem 2rem;
+    font-size: 1.05rem;
+}
+
+.btn--ghost {
+    background: transparent;
+}
+
+/* Form controls */
+
+label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+    width: 100%;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    transition: border-color var(--transition);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--color-accent);
+    outline: none;
+}
+
+/* Badges */
+
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}

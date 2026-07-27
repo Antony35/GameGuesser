@@ -1,0 +1,6 @@
+{# app.flashes() empties the flash bag, so this must be included exactly once per page. #}
+{% for type, messages in app.flashes %}
+    {% for message in messages %}
+        <div class="flash flash--{{ type }}" role="status">{{ message }}</div>
+    {% endfor %}
+{% endfor %}

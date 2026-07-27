@@ -1,3 +1,7 @@
-body {
-    background-color: skyblue;
-}
+/*
+ * Stylesheet entry point, imported by assets/app.js.
+ * Order matters: tokens and primitives first, then layout, then page-specific sheets.
+ */
+
+@import url("./base.css");
+@import url("./layout.css");

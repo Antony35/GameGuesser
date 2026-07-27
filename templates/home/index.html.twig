@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}GameGuesser — devine le jeu vidéo{% endblock %}
+
+{% block body %}
+    <section class="hero">
+        <p class="hero__eyebrow">Jeu de devinettes</p>
+        <h1 class="hero__title">Devine le jeu avant que l'image ne se dévoile</h1>
+        <p class="hero__lead">
+            Une jaquette masquée par {{ round_tiles }} cases. Elles disparaissent une à une.
+            Plus tu réponds tôt, plus tu marques de points.
+        </p>
+
+        {# Batch 3 will replace this with a <form method="post" action="{{ path('app_play_start') }}">:
+           starting a session writes to the database, so it must never be a GET. #}
+        <button class="btn btn--primary btn--large" type="button" disabled>
+            Jouer — disponible bientôt
+        </button>
+    </section>
+
+    <section class="rules">
+        <h2>Comment ça marche</h2>
+        <ol class="rules__list">
+            <li>
+                <span class="rules__step">1</span>
+                <h3>{{ session_rounds }} manches</h3>
+                <p>Chaque partie enchaîne {{ session_rounds }} jeux tirés au hasard, sans doublon.</p>
+            </li>
+            <li>
+                <span class="rules__step">2</span>
+                <h3>{{ round_duration }} secondes</h3>
+                <p>Une case se dévoile toutes les {{ (round_duration / round_tiles)|number_format(1, ',') }} secondes.</p>
+            </li>
+            <li>
+                <span class="rules__step">3</span>
+                <h3>{{ base_score }} points</h3>
+                <p>Tu perds {{ penalty_per_tile }} points par case dévoilée. À zéro case, le score est maximal.</p>
+            </li>
+            <li>
+                <span class="rules__step">4</span>
+                <h3>Fautes tolérées</h3>
+                <p>Les accents, la ponctuation et une petite faute de frappe ne comptent pas.</p>
+            </li>
+        </ol>
+    </section>
+{% endblock %}

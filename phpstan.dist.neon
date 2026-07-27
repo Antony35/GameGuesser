@@ -1,0 +1,17 @@
+parameters:
+    level: 6
+    # Project-local cache. PHPStan defaults to a shared directory in /tmp, where
+    # another project's phpstan.phar absolute paths get reused and break the run.
+    tmpDir: var/cache/phpstan
+    paths:
+        - bin/
+        - config/
+        - public/
+        - src/
+        - tests/
+    ignoreErrors:
+        # Overrides the private method of Symfony's KernelTrait, which calls it
+        # internally. PHPStan cannot see that link across the trait boundary.
+        -
+            message: '#Method App\\Kernel::getAllowedEnvs\(\) is unused\.#'
+            path: src/Kernel.php
