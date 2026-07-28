@@ -39,11 +39,8 @@ final class GameImportService
     /** Extensions a cover file may carry, anything else falls back to jpg. */
     private const array COVER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
-    /** @var array<int, Genre> Keyed by RAWG id, reset on every run. */
-    private array $genreCache = [];
-
-    /** @var array<int, Platform> Keyed by RAWG id, reset on every run. */
-    private array $platformCache = [];
+    /** @var array<class-string, array<int, Genre|Platform>> Keyed by class then RAWG id, reset on every run. */
+    private array $referenceCache = [];
 
     /** @var array<string, true> Slugs handled during this run. */
     private array $seenSlugs = [];
@@ -72,8 +69,7 @@ final class GameImportService
      */
     public function import(RawgImportInput $input, ?callable $onProgress = null): ImportResult
     {
-        $this->genreCache = [];
-        $this->platformCache = [];
+        $this->referenceCache = [];
         $this->seenSlugs = [];
 
         // Resolved before the first search: an unknown filter must fail loudly
@@ -300,8 +296,7 @@ final class GameImportService
     private function attachGenres(Game $game, array $row): void
     {
         foreach ($this->referencesIn($row, 'genres') as [$rawgId, $name]) {
-            $genre = $this->genreCache[$rawgId] ??= $this->findOrCreateGenre($rawgId, $name);
-            $game->addGenre($genre);
+            $game->addGenre($this->findOrCreate(Genre::class, $rawgId, $name));
         }
     }
 
@@ -309,46 +304,51 @@ final class GameImportService
     private function attachPlatforms(Game $game, array $row): void
     {
         foreach ($this->referencesIn($row, 'platforms') as [$rawgId, $name]) {
-            $platform = $this->platformCache[$rawgId] ??= $this->findOrCreatePlatform($rawgId, $name);
-            $game->addPlatform($platform);
+            $game->addPlatform($this->findOrCreate(Platform::class, $rawgId, $name));
         }
     }
 
-    private function findOrCreateGenre(int $rawgId, string $name): Genre
+    /**
+     * A Genre or a Platform, from cache, from the database, or brand new.
+     *
+     * One method for the two because they are the same row with a different
+     * table: same constructor, same unique name, same adoption path. Looked up
+     * by RAWG id first, then by name — the name branch is what recognises a
+     * reference created by hand, which carries no id and whose duplicate would
+     * violate uniq_genre_name.
+     *
+     * The per-run cache is what stops twenty action games from each creating
+     * their own "Action": the first one is persisted but not flushed, so a query
+     * cannot see it.
+     *
+     * @template T of Genre|Platform
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private function findOrCreate(string $class, int $rawgId, string $name): Genre|Platform
     {
-        // By id, then by name. The name branch is the adoption path: a genre
-        // created by hand carries no RAWG id, and a second row named "Action"
-        // would violate uniq_genre_name.
-        $repository = $this->entityManager->getRepository(Genre::class);
-        $genre = $repository->findOneBy(['rawgId' => $rawgId]) ?? $repository->findOneBy(['name' => $name]);
+        if (isset($this->referenceCache[$class][$rawgId])) {
+            /** @var T $cached */
+            $cached = $this->referenceCache[$class][$rawgId];
 
-        if (null === $genre) {
-            $genre = new Genre($name, $rawgId);
-            $this->entityManager->persist($genre);
-
-            return $genre;
+            return $cached;
         }
 
-        $genre->rawgId ??= $rawgId;
+        $repository = $this->entityManager->getRepository($class);
+        $reference = $repository->findOneBy(['rawgId' => $rawgId]) ?? $repository->findOneBy(['name' => $name]);
 
-        return $genre;
-    }
-
-    private function findOrCreatePlatform(int $rawgId, string $name): Platform
-    {
-        $repository = $this->entityManager->getRepository(Platform::class);
-        $platform = $repository->findOneBy(['rawgId' => $rawgId]) ?? $repository->findOneBy(['name' => $name]);
-
-        if (null === $platform) {
-            $platform = new Platform($name, $rawgId);
-            $this->entityManager->persist($platform);
-
-            return $platform;
+        if (null === $reference) {
+            $reference = new $class($name, $rawgId);
+            $this->entityManager->persist($reference);
+        } else {
+            $reference->rawgId ??= $rawgId;
         }
 
-        $platform->rawgId ??= $rawgId;
+        $this->referenceCache[$class][$rawgId] = $reference;
 
-        return $platform;
+        return $reference;
     }
 
     /**

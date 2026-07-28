@@ -61,19 +61,8 @@
                 {% endfor %}
             </ul>
 
-            {% if pages > 1 %}
-                <nav class="pagination" aria-label="Pages de l'historique">
-                    {% if page > 1 %}
-                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page - 1}) }}">Précédent</a>
-                    {% endif %}
-
-                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
-
-                    {% if page < pages %}
-                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page + 1}) }}">Suivant</a>
-                    {% endif %}
-                </nav>
-            {% endif %}
+            <twig:Pagination :page="page" :total="total" :perPage="per_page"
+                             route="app_profile" label="Pages de l'historique" />
         {% endif %}
     </section>
 {% endblock %}

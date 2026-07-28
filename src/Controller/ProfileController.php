@@ -59,7 +59,8 @@ final class ProfileController extends AbstractController
         return [
             'sessions' => $paginator,
             'page' => $page,
-            'pages' => max(1, (int) ceil(\count($paginator) / self::PER_PAGE)),
+            'total' => \count($paginator),
+            'per_page' => self::PER_PAGE,
             'rounds_total' => $this->rules->roundsPerSession,
             // No max_score any more: the ScoreBadge component computes it from
             // ScoreCalculator, so three controllers no longer have to remember

@@ -108,19 +108,9 @@
                 {% endfor %}
             </div>
 
-            {% if pages > 1 %}
-                <nav class="pagination" aria-label="Pages du catalogue">
-                    {% if page > 1 %}
-                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page - 1})) }}">Précédent</a>
-                    {% endif %}
-
-                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
-
-                    {% if page < pages %}
-                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page + 1})) }}">Suivant</a>
-                    {% endif %}
-                </nav>
-            {% endif %}
+            <twig:Pagination :page="page" :total="total" :perPage="per_page"
+                             route="app_admin_game_index" :routeParams="filters"
+                             label="Pages du catalogue" />
         </div>
     {% endif %}
 {% endblock %}

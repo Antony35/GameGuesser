@@ -98,8 +98,8 @@ final class AdminGameController extends AbstractController
             'selected_platform' => $selectedPlatform,
             'search' => $q,
             'page' => $page,
-            'pages' => max(1, (int) ceil(\count($paginator) / self::PER_PAGE)),
             'total' => \count($paginator),
+            'per_page' => self::PER_PAGE,
         ];
     }
 

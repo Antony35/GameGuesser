@@ -26,7 +26,7 @@
                     {# POST: a logout link would be triggered by any <img> on a
                        third-party page, and Turbo prefetches links on hover. #}
                     <form method="post" action="{{ path('app_logout') }}" class="site-nav__logout">
-                        <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('logout') }}">
+                        <twig:CsrfField tokenId="logout" />
                         <button type="submit" class="site-nav__link-button">Déconnexion</button>
                     </form>
                 </li>

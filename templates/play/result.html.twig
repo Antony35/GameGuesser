@@ -39,7 +39,7 @@
         <div class="result__actions">
             {# Same POST as the home page: starting a session is never a GET. #}
             <form method="post" action="{{ path('app_play_start') }}">
-                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+                <twig:CsrfField />
                 <button type="submit" class="btn btn--primary btn--large">Rejouer</button>
             </form>
 

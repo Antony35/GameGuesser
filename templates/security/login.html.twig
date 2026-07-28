@@ -22,7 +22,7 @@
         {% endif %}
 
         <form method="post" action="{{ path('app_login') }}" class="auth__form">
-            <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
+            <twig:CsrfField tokenId="authenticate" />
 
             <div class="auth__field">
                 <label for="email">Adresse e-mail</label>

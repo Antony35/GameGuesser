@@ -45,7 +45,7 @@
                loaded and asks the question itself, so no JS is written here. #}
             <form method="post" action="{{ path('app_admin_game_remove_cover', {id: this.game.id}) }}"
                   data-turbo-confirm="Retirer la jaquette de « {{ this.game.title }} » ? Il ne sera plus tiré au sort.">
-                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+                <twig:CsrfField />
                 <button type="submit" class="btn btn--ghost btn--small">Retirer la jaquette</button>
             </form>
         {% endif %}
@@ -53,7 +53,7 @@
         {% if this.deletable %}
             <form method="post" action="{{ path('app_admin_game_delete', {id: this.game.id}) }}"
                   data-turbo-confirm="Supprimer définitivement « {{ this.game.title }} » ?">
-                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+                <twig:CsrfField />
                 <button type="submit" class="btn btn--danger btn--small">Supprimer</button>
             </form>
         {% else %}

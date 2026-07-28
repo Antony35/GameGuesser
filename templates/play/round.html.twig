@@ -70,7 +70,7 @@
                   action="{{ path('app_play_answer', {session: session_id, number: round_number}) }}"
                   data-reveal-target="form"
                   data-action="reveal#submit">
-                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+                <twig:CsrfField />
 
                 <label class="visually-hidden" for="answer">Titre du jeu</label>
                 <input id="answer"
