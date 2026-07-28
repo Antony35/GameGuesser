@@ -118,7 +118,7 @@ final readonly class GameSessionManager
         if (!$this->answerValidator->isCorrect($answer, $round->game->title)) {
             $this->entityManager->flush();
 
-            return RoundOutcome::wrongAnswer($revealedTiles);
+            return RoundOutcome::wrongAnswer();
         }
 
         $round->markFound($revealedTiles, $this->scoreCalculator->scoreFor($revealedTiles), $now);
@@ -228,7 +228,7 @@ final readonly class GameSessionManager
 
     private function finishIfComplete(GameSession $session, \DateTimeImmutable $now): void
     {
-        if (null === $session->currentRound()) {
+        if (null === $session->currentRound) {
             $session->finish($now);
         }
     }

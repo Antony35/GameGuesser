@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Entity\Game;
 use App\Entity\User;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Tests\DatabaseTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,40 +21,22 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  * covered by PlayControllerTest. Both branches of GameSessionVoter are now
  * checked rather than assumed.
  *
- * Same transaction-and-rollback isolation as PlayControllerTest.
+ * Same transaction-and-rollback isolation as every DatabaseTestCase.
  */
 #[CoversClass(\App\Controller\RegistrationController::class)]
 #[CoversClass(\App\Controller\SecurityController::class)]
 #[CoversClass(\App\Controller\ProfileController::class)]
 #[CoversClass(\App\Command\CreateAdminCommand::class)]
 #[CoversClass(\App\Security\Voter\GameSessionVoter::class)]
-final class AuthenticationTest extends WebTestCase
+final class AuthenticationTest extends DatabaseTestCase
 {
     private const string PASSWORD = 'un-mot-de-passe';
 
-    private KernelBrowser $client;
-    private EntityManagerInterface $entityManager;
-
     protected function setUp(): void
     {
-        $this->client = self::createClient();
-        $this->client->disableReboot();
+        parent::setUp();
 
-        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $this->entityManager->getConnection()->beginTransaction();
-
-        $this->seedCatalogue();
-    }
-
-    protected function tearDown(): void
-    {
-        $connection = $this->entityManager->getConnection();
-
-        if ($connection->isTransactionActive()) {
-            $connection->rollBack();
-        }
-
-        parent::tearDown();
+        $this->seedGames();
     }
 
     public function testRegisteringCreatesAnAccountAndLogsThePlayerIn(): void
@@ -239,33 +218,5 @@ final class AuthenticationTest extends WebTestCase
         $this->entityManager->flush();
 
         return $user;
-    }
-
-    /** Starts a game the way the home page does, and returns the session id. */
-    private function startSession(): int
-    {
-        $crawler = $this->client->request('GET', '/');
-        $this->client->submit($crawler->selectButton('Jouer')->form());
-
-        self::assertResponseRedirects();
-        $location = (string) $this->client->getResponse()->headers->get('Location');
-        self::assertSame(1, preg_match('#/play/(\d+)/round/1#', $location, $matches));
-
-        $this->client->request('GET', $location);
-
-        return (int) $matches[1];
-    }
-
-    private function seedCatalogue(): void
-    {
-        foreach (['Hades', 'Celeste', 'Stardew Valley', 'Hollow Knight', 'Disco Elysium'] as $index => $title) {
-            $slug = 'test-game-'.$index;
-            $game = new Game($title, $slug);
-            $game->localImage = $slug.'.jpg';
-
-            $this->entityManager->persist($game);
-        }
-
-        $this->entityManager->flush();
     }
 }

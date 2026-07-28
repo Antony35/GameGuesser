@@ -282,15 +282,10 @@ body:has(.result) .site-main {
     color: var(--color-text-muted);
 }
 
+/* Holds a ScoreBadge, which brings its own size: nothing left to set here but
+   the spacing. */
 .result__score {
     margin: 0.25rem 0;
-    font-size: clamp(1.8rem, 4vw, 2.4rem);
-}
-
-.result__score span {
-    font-size: 1.1rem;
-    font-weight: 400;
-    color: var(--color-text-muted);
 }
 
 .result__summary {

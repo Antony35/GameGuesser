@@ -8,6 +8,7 @@ use App\Dto\RegistrationInput;
 use App\Entity\User;
 use App\Form\RegistrationFormType;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,8 +36,17 @@ final class RegistrationController extends AbstractController
     ) {
     }
 
+    /**
+     * The form is handed over unrendered: the listener behind #[Template] calls
+     * createView() itself, and answers 422 instead of 200 when it finds a
+     * submitted invalid form among the parameters — the very behaviour
+     * AbstractController::render() had, kept without the render() call.
+     *
+     * @return array<string, mixed>|Response
+     */
     #[Route('/register', name: 'app_register', methods: ['GET', 'POST'])]
-    public function __invoke(Request $request, #[CurrentUser] ?User $currentUser): Response
+    #[Template('security/register.html.twig')]
+    public function __invoke(Request $request, #[CurrentUser] ?User $currentUser): array|Response
     {
         // Not an access check — this page protects nothing. It guards against a
         // back button landing a logged in player on the form: submitting it would
@@ -68,8 +78,6 @@ final class RegistrationController extends AbstractController
             return $this->redirectToRoute('app_home');
         }
 
-        return $this->render('security/register.html.twig', [
-            'form' => $form,
-        ]);
+        return ['form' => $form];
     }
 }

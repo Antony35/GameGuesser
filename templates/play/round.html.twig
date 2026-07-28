@@ -31,14 +31,9 @@
                      src="{{ path('app_play_image', {session: session_id, number: round_number}) }}"
                      alt="Jaquette du jeu à deviner, masquée par une grille">
 
-                {# Purely decorative: the tiles carry no information, hence aria-hidden.
-                   No coordinates either: CSS Grid places them in document order, and
-                   the controller addresses them by that same order. #}
-                <div class="cover__grid" aria-hidden="true">
-                    {% for _ in 1..tiles %}
-                        <span class="tile" data-reveal-target="tile"></span>
-                    {% endfor %}
-                </div>
+                {# The grid knows its own size: it reads GameRules, this template
+                   no longer counts tiles. #}
+                <twig:RevealGrid />
             </div>
         </div>
 

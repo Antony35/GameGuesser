@@ -17,12 +17,14 @@ use App\Service\GameSessionManager;
 use App\Service\RevealCalculator;
 use App\Service\ScoreCalculator;
 use Symfony\Bridge\Doctrine\Attribute\MapEntity;
+use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
@@ -88,15 +90,22 @@ final class PlayController extends AbstractController
         return $this->redirectToRoute('app_play_round', ['session' => $gameSession->id, 'number' => 1]);
     }
 
+    /**
+     * Both redirects below are Responses, and the listener behind #[Template]
+     * leaves them alone: it only renders when the controller returns an array.
+     *
+     * @return array<string, mixed>|Response
+     */
     #[Route('/{session}/round/{number}', name: 'round', requirements: ['number' => '\d+'], methods: ['GET'])]
+    #[Template('play/round.html.twig')]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
-    public function round(GameSession $session, int $number): Response
+    public function round(GameSession $session, int $number): array|Response
     {
         // A tab closed mid-round leaves the clock running server side; the rounds
         // that expired meanwhile are settled before anything is displayed.
         $this->gameSessionManager->closeExpiredRounds($session);
 
-        $current = $session->currentRound();
+        $current = $session->currentRound;
 
         if (null === $current) {
             return $this->redirectToRoute('app_play_result', ['session' => $session->id]);
@@ -113,13 +122,13 @@ final class PlayController extends AbstractController
 
         $revealedTiles = $this->gameSessionManager->revealedTiles($current);
 
-        return $this->render('play/round.html.twig', [
+        return [
             // Deliberately no Game object in the template scope: the title cannot
             // leak into the HTML by accident.
             'session_id' => $session->id,
             'round_number' => $current->number,
             'rounds_total' => $this->rules->roundsPerSession,
-            'session_score' => $session->currentScore(),
+            'session_score' => $session->currentScore,
             'progress' => $this->progressOf($session),
             'tiles' => $this->rules->roundTiles,
             'interval' => $this->revealCalculator->interval(),
@@ -133,7 +142,7 @@ final class PlayController extends AbstractController
             'penalty_per_tile' => $this->scoreCalculator->penaltyPerTile(),
             'remaining_seconds' => $this->gameSessionManager->remainingSeconds($current),
             'reveal_order' => $this->revealCalculator->revealOrder($current->revealSeed()),
-        ]);
+        ];
     }
 
     /**
@@ -143,6 +152,9 @@ final class PlayController extends AbstractController
      * the slug: serving it directly would put the answer in the network tab.
      */
     #[Route('/{session}/round/{number}/image', name: 'image', requirements: ['number' => '\d+'], methods: ['GET'])]
+    // Freshness as an attribute rather than a setter on the response: an hour is
+    // a policy of this route, not a detail of how the file is streamed.
+    #[Cache(maxage: 3600)]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
     public function image(GameSession $session, int $number, CoverStorage $coverStorage): BinaryFileResponse
     {
@@ -153,11 +165,16 @@ final class PlayController extends AbstractController
             throw $this->createNotFoundException('This round has no cover.');
         }
 
-        $response = new BinaryFileResponse($coverStorage->path($filename));
+        // public: false, and not #[Cache(public: false)] on the route: a
+        // BinaryFileResponse marks itself public in its own constructor, and the
+        // Cache attribute deliberately never overrides a directive the response
+        // already carries. The freshness above still comes from the attribute —
+        // nothing sets max-age here.
+        $response = new BinaryFileResponse($coverStorage->path($filename), public: false);
         // A neutral download name, otherwise the browser would expose the slug.
+        // It cannot be left to the constructor either: that one names the
+        // download after the file on disk, which is the answer.
         $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, 'cover.jpg');
-        $response->setPrivate();
-        $response->setMaxAge(3600);
 
         return $response;
     }
@@ -206,25 +223,26 @@ final class PlayController extends AbstractController
      * their five games. MapEntity replaces the default lookup by the join query
      * of the repository, which turns a dozen SELECTs into two.
      */
+    /** @return array<string, mixed>|Response */
     #[Route('/{session}/result', name: 'result', methods: ['GET'])]
+    #[Template('play/result.html.twig')]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
     public function result(
         #[MapEntity(expr: 'repository.findWithRounds(session)')] GameSession $session,
-    ): Response {
+    ): array|Response {
         $this->gameSessionManager->closeExpiredRounds($session);
 
-        $current = $session->currentRound();
+        $current = $session->currentRound;
 
         if (null !== $current) {
             return $this->redirectToRoute('app_play_round', ['session' => $session->id, 'number' => $current->number]);
         }
 
         // The session is over: the titles may now be displayed.
-        return $this->render('play/result.html.twig', [
+        return [
             'session' => $session,
             'rounds_total' => $this->rules->roundsPerSession,
-            'max_score' => $this->scoreCalculator->maxSessionScore($this->rules->roundsPerSession),
-        ]);
+        ];
     }
 
     /**
@@ -244,7 +262,7 @@ final class PlayController extends AbstractController
             ? $this->generateUrl('app_play_result', ['session' => $session->id])
             : $this->generateUrl('app_play_round', ['session' => $session->id, 'number' => $number + 1]);
 
-        return $this->json($outcome->toPayload($session->currentScore(), $nextUrl));
+        return $this->json($outcome->toPayload($session->currentScore, $nextUrl));
     }
 
     private function closedRoundResponse(RoundAlreadyClosedException $exception): JsonResponse
@@ -256,23 +274,20 @@ final class PlayController extends AbstractController
     /**
      * Round statuses for the progress bar, without ever exposing the games.
      *
-     * @return list<array{number: int, status: string, label: string, score: int, current: bool}>
+     * @return list<array{number: int, status: string, label: string, current: bool}>
      */
     private function progressOf(GameSession $session): array
     {
-        $current = $session->currentRound();
-        $progress = [];
+        $current = $session->currentRound;
 
-        foreach ($session->rounds as $round) {
-            $progress[] = [
+        return array_map(
+            static fn (Round $round): array => [
                 'number' => $round->number,
                 'status' => $round->status->value,
                 'label' => $round->status->label(),
-                'score' => $round->score,
                 'current' => $round === $current,
-            ];
-        }
-
-        return $progress;
+            ],
+            $session->rounds->toArray(),
+        );
     }
 }

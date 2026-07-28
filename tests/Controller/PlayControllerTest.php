@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Entity\Game;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Config\GameRules;
+use App\Service\CoverStorage;
+use App\Tests\DatabaseTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
-use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -20,49 +19,63 @@ use Symfony\Component\HttpFoundation\Response;
  * rendered page contains, the second about the firewall and the voter working
  * together.
  *
- * No dama/doctrine-test-bundle: setUp opens a transaction and tearDown rolls it
- * back, which is the same trick in six lines and one dependency less.
+ * Isolation, catalogue and startSession() come from DatabaseTestCase.
  */
 #[CoversClass(\App\Controller\PlayController::class)]
-final class PlayControllerTest extends WebTestCase
+final class PlayControllerTest extends DatabaseTestCase
 {
-    /** @var list<string> */
-    private const array TITLES = [
-        'Hades',
-        'Celeste',
-        'Stardew Valley',
-        'Hollow Knight',
-        'Disco Elysium',
-    ];
-
-    private KernelBrowser $client;
-    private EntityManagerInterface $entityManager;
-
     protected function setUp(): void
     {
-        $this->client = self::createClient();
+        parent::setUp();
 
-        // By default the kernel is rebooted between two requests, which hands the
-        // next one a brand new connection — one that cannot see the rows written
-        // inside the transaction below. Keeping the container alive is what makes
-        // the rollback strategy work at all.
-        $this->client->disableReboot();
-
-        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
-
-        $this->entityManager->getConnection()->beginTransaction();
-        $this->seedCatalogue();
+        $this->seedGames();
     }
 
-    protected function tearDown(): void
+    /**
+     * The cover proxy: a neutral URL, a neutral file name, and a cache that is
+     * never shared.
+     *
+     * The covers are the one place where the answer is written on disk, so the
+     * response must give away neither the slug nor a copy a shared proxy could
+     * hand to the next visitor. The headers now come from #[Cache] rather than
+     * from setters on the response, which is exactly why this is checked.
+     */
+    public function testTheCoverIsServedPrivatelyAndUnderANeutralName(): void
     {
-        $connection = $this->entityManager->getConnection();
+        $storage = self::getContainer()->get(CoverStorage::class);
 
-        if ($connection->isTransactionActive()) {
-            $connection->rollBack();
+        foreach ($this->coverFilenames() as $filename) {
+            $storage->write($filename, 'not-a-real-jpeg');
         }
 
-        parent::tearDown();
+        try {
+            $this->client->request('GET', '/play/'.$this->startSession().'/round/1/image');
+
+            self::assertResponseIsSuccessful();
+            self::assertResponseHeaderSame('Content-Disposition', 'inline; filename=cover.jpg');
+
+            $cacheControl = (string) $this->client->getResponse()->headers->get('Cache-Control');
+            self::assertStringContainsString('private', $cacheControl, 'A shared cache could serve this cover to another visitor.');
+            self::assertStringContainsString('max-age=3600', $cacheControl);
+        } finally {
+            foreach ($this->coverFilenames() as $filename) {
+                $storage->remove($filename);
+            }
+        }
+    }
+
+    /**
+     * The catalogue names its covers after the seeded slugs; which of the five
+     * the round drew is unknown here, so all of them are written.
+     *
+     * @return list<string>
+     */
+    private function coverFilenames(): array
+    {
+        return array_map(
+            static fn (int $index): string => 'test-game-'.$index.'.jpg',
+            range(0, \count(self::TITLES) - 1),
+        );
     }
 
     /**
@@ -79,6 +92,21 @@ final class PlayControllerTest extends WebTestCase
         foreach (self::TITLES as $title) {
             self::assertStringNotContainsString($title, $html, \sprintf('"%s" leaked into the round page.', $title));
         }
+    }
+
+    /**
+     * The grid is a Twig Component now, and it counts its own tiles.
+     *
+     * Worth pinning down: nothing in the template says 25 any more, so a broken
+     * component would silently render a grid of zero tile and the page would
+     * still answer 200.
+     */
+    public function testTheRevealGridHoldsAsManyTilesAsTheRules(): void
+    {
+        $crawler = $this->client->request('GET', '/play/'.$this->startSession().'/round/1');
+
+        $rules = self::getContainer()->get(GameRules::class);
+        self::assertCount($rules->roundTiles, $crawler->filter('.cover__grid .tile'));
     }
 
     /** Changing {session} in the URL must not hand over somebody else's game. */
@@ -122,36 +150,5 @@ final class PlayControllerTest extends WebTestCase
         $this->client->request('GET', '/play/'.$sessionId.'/result');
 
         self::assertResponseRedirects('/play/'.$sessionId.'/round/1');
-    }
-
-    /** Starts a game the way the home page does, and returns the session id. */
-    private function startSession(): int
-    {
-        $crawler = $this->client->request('GET', '/');
-        $this->client->submit($crawler->selectButton('Jouer')->form());
-
-        self::assertResponseRedirects();
-        $location = (string) $this->client->getResponse()->headers->get('Location');
-
-        self::assertSame(1, preg_match('#/play/(\d+)/round/1#', $location, $matches), 'Starting a game lands on round 1.');
-
-        return (int) $matches[1];
-    }
-
-    /**
-     * Five playable games. localImage is set because pickRandom() filters on it,
-     * but no file is needed: these tests never call the cover route.
-     */
-    private function seedCatalogue(): void
-    {
-        foreach (self::TITLES as $index => $title) {
-            $slug = 'test-game-'.$index;
-            $game = new Game($title, $slug);
-            $game->localImage = $slug.'.jpg';
-
-            $this->entityManager->persist($game);
-        }
-
-        $this->entityManager->flush();
     }
 }

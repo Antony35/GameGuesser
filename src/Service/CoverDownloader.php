@@ -14,15 +14,15 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * A failure is never fatal: the caller leaves Game::$localImage null and the game
  * is simply left out of the random pick.
  */
-final class CoverDownloader
+final readonly class CoverDownloader
 {
     private const int TIMEOUT = 10;
     private const int MAX_BYTES = 5_000_000;
 
     public function __construct(
-        private readonly HttpClientInterface $httpClient,
-        private readonly CoverStorage $storage,
-        private readonly LoggerInterface $logger,
+        private HttpClientInterface $httpClient,
+        private CoverStorage $storage,
+        private LoggerInterface $logger,
     ) {
     }
 

@@ -95,7 +95,7 @@ final class SeedGamesCommand
             $this->syncPlatforms($game, $row['platforms']);
             $this->ensureCover($game, $slug, $refreshCovers);
 
-            if (!$game->isPlayable()) {
+            if (!$game->playable) {
                 $withoutCover[] = $row['title'];
             }
 

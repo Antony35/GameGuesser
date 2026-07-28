@@ -35,9 +35,16 @@ final readonly class ScoreCalculator
         return intdiv($this->rules->baseScore, $this->rules->roundTiles);
     }
 
-    /** Highest score a full session can reach, used by the leaderboard scale. */
-    public function maxSessionScore(int $rounds): int
+    /**
+     * Highest score a full session can reach, the scale every score is shown
+     * against.
+     *
+     * No $rounds argument: every caller passed the very same
+     * GameRules::$roundsPerSession, and a parameter nobody varies is an
+     * invitation to display a score against a scale the game does not use.
+     */
+    public function maxSessionScore(): int
     {
-        return $this->rules->baseScore * $rounds;
+        return $this->rules->baseScore * $this->rules->roundsPerSession;
     }
 }

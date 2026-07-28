@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
+use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -20,8 +21,16 @@ use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
  */
 final class SecurityController extends AbstractController
 {
+    /**
+     * The return type is array|Response because the redirect below is a Response
+     * like any other: the listener behind #[Template] steps aside as soon as the
+     * controller hands back one, and only renders when it gets an array.
+     *
+     * @return array<string, mixed>|Response
+     */
     #[Route('/login', name: 'app_login', methods: ['GET', 'POST'])]
-    public function login(AuthenticationUtils $authenticationUtils, #[CurrentUser] ?User $user): Response
+    #[Template('security/login.html.twig')]
+    public function login(AuthenticationUtils $authenticationUtils, #[CurrentUser] ?User $user): array|Response
     {
         // Already logged in: the form would submit against the firewall and
         // bounce right back here.
@@ -29,13 +38,13 @@ final class SecurityController extends AbstractController
             return $this->redirectToRoute('app_home');
         }
 
-        return $this->render('security/login.html.twig', [
+        return [
             // Kept by the firewall so a failed attempt can be shown after the
             // redirect. The message stays generic on purpose: telling the
             // visitor which of the two was wrong tells them the other was right.
             'error' => $authenticationUtils->getLastAuthenticationError(),
             'last_email' => $authenticationUtils->getLastUsername(),
-        ]);
+        ];
     }
 
     /**

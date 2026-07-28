@@ -48,10 +48,7 @@
                            between the two would be a rule living in a template.
                            totalScore exists to be sorted on in SQL, for the
                            leaderboard. #}
-                        <span class="history__score">
-                            {{ game_session.currentScore }}
-                            <span class="history__max">/ {{ max_score }}</span>
-                        </span>
+                        <twig:ScoreBadge :score="game_session.currentScore" class="history__score" />
 
                         <span class="history__action">
                             {% if game_session.status.isOver %}

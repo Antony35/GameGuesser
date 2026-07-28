@@ -1,0 +1,47 @@
+/*
+ * Twig Components, styled once for every page that renders them.
+ *
+ * This sheet is imported by app.css and not by a page sheet: ScoreBadge appears
+ * on the recap (game.css), the profile (auth.css) and the leaderboard
+ * (leaderboard.css). A shared component cannot depend on which page sheet is
+ * loaded, so its styles travel with the component, not with the page.
+ */
+
+.score-badge {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--badge-color);
+    border-radius: 999px;
+    /* --score-ratio is set inline by the component: the fill follows the score. */
+    background:
+        linear-gradient(
+            to right,
+            color-mix(in srgb, var(--badge-color) 22%, transparent) calc(var(--score-ratio, 0) * 100%),
+            transparent calc(var(--score-ratio, 0) * 100%)
+        );
+    white-space: nowrap;
+    line-height: 1.4;
+}
+
+.score-badge--low { --badge-color: var(--color-text-muted); }
+.score-badge--mid { --badge-color: var(--color-warning); }
+.score-badge--high { --badge-color: var(--color-success); }
+
+.score-badge__value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--badge-color);
+}
+
+.score-badge__max {
+    font-size: 0.85em;
+    color: var(--color-text-muted);
+}
+
+/* End of session: the score is the headline of the page. */
+.score-badge--large {
+    padding: 0.3rem 1.2rem;
+    font-size: clamp(1.9rem, 4vw, 2.9rem);
+}

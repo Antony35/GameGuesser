@@ -1,4 +1,4 @@
-{# Grows with each batch: leaderboard and admin links come later. #}
+{# Grows with each batch: the admin link comes later. #}
 <header class="site-header">
     <nav class="site-nav container" aria-label="Navigation principale">
         <a class="brand" href="{{ path('app_home') }}">
@@ -8,6 +8,8 @@
 
         <ul class="site-nav__links">
             <li><a href="{{ path('app_home') }}">Accueil</a></li>
+            {# Public: a visitor has to see what they are playing for. #}
+            <li><a href="{{ path('app_leaderboard') }}">Classement</a></li>
 
             {# app.user is null for a visitor. Reading it does not start a session:
                the firewall is lazy, so an anonymous page stays cacheable. #}

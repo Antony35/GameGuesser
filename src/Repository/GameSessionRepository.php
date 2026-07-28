@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Dto\LeaderboardEntry;
 use App\Entity\GameSession;
 use App\Entity\User;
+use App\Enum\GameSessionStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\DBAL\ParameterType;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -63,5 +67,149 @@ class GameSessionRepository extends ServiceEntityRepository
             ->setMaxResults($perPage);
 
         return new Paginator($query, fetchJoinCollection: true);
+    }
+
+    /**
+     * Best finished session of every registered player, best first.
+     *
+     * One aggregate query and no sorting in PHP: the leaderboard is a GROUP BY,
+     * not a findAll() the controller would rearrange. totalScore is read rather
+     * than recomputed from the rounds because finish() froze it there — that is
+     * the whole reason the column exists.
+     *
+     * The inner join on s.user is what excludes guest sessions: their user_id is
+     * null, so they simply have no row to join to. Spelling out
+     * "s.user IS NOT NULL" on top of it would only restate what the join does.
+     *
+     * @return list<LeaderboardEntry>
+     */
+    public function leaderboard(int $limit): array
+    {
+        /** @var list<array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}> $rows */
+        $rows = $this->bestScoreQuery()
+            ->orderBy('bestScore', 'DESC')
+            // A tie broken by nickname, so two players on the same score keep the
+            // same order from one page load to the next. Without it the database
+            // is free to return them in any order it likes.
+            ->addOrderBy('u.nickname', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $this->withRanks($rows);
+    }
+
+    /**
+     * Where a single player stands, for the line shown to someone outside the top.
+     *
+     * Null when they have never finished a session: they are not ranked last,
+     * they are not ranked at all.
+     */
+    public function entryFor(User $user): ?LeaderboardEntry
+    {
+        /** @var array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}|null $row */
+        $row = $this->bestScoreQuery()
+            ->andWhere('s.user = :user')
+            ->setParameter('user', $user)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return null === $row ? null : $this->toEntry($row, $this->rankFor((int) $row['bestScore']));
+    }
+
+    /**
+     * Rank held by a player whose best score is $bestScore, ex aequo included.
+     *
+     * Native SQL because this counts groups, not rows: the aggregate has to sit
+     * in a subquery of the FROM clause, which DQL does not allow — it only takes
+     * subqueries in SELECT and WHERE.
+     */
+    private function rankFor(int $bestScore): int
+    {
+        $better = $this->getEntityManager()->getConnection()
+            ->executeQuery(
+                'SELECT COUNT(*) FROM ('
+                    .' SELECT MAX(total_score) AS best FROM game_session'
+                    .' WHERE status = :status AND user_id IS NOT NULL'
+                    .' GROUP BY user_id'
+                .') AS bests WHERE bests.best > :score',
+                ['status' => GameSessionStatus::Finished->value, 'score' => $bestScore],
+                ['score' => ParameterType::INTEGER],
+            )
+            ->fetchOne();
+
+        // Everyone strictly above, plus the player themselves: the same shared
+        // rank as withRanks() gives inside the top.
+        return (int) $better + 1;
+    }
+
+    /**
+     * The aggregate both public methods share, minus the ordering.
+     *
+     * Selecting u.id rather than the whole User keeps this a plain scalar query:
+     * hydrating entities to display a nickname would load every player of the
+     * page for nothing.
+     */
+    private function bestScoreQuery(): QueryBuilder
+    {
+        return $this->createQueryBuilder('s')
+            ->select('u.id AS userId', 'u.nickname AS nickname')
+            ->addSelect('MAX(s.totalScore) AS bestScore', 'COUNT(s.id) AS playedSessions')
+            ->innerJoin('s.user', 'u')
+            ->andWhere('s.status = :status')
+            ->setParameter('status', GameSessionStatus::Finished)
+            ->groupBy('u.id');
+    }
+
+    /**
+     * Turns the aggregate rows into ranked entries, ties sharing a rank: 1, 2, 2, 4.
+     *
+     * Computed here and not in the template, where it would be a loop.index that
+     * splits ex aequo apart for no reason the reader can see. SQL could do it
+     * with RANK() OVER (ORDER BY ...), but window functions are out of reach of
+     * DQL, and dropping to native SQL for four lines of PHP is a bad trade.
+     *
+     * @param list<array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}> $rows
+     *
+     * @return list<LeaderboardEntry>
+     */
+    private function withRanks(array $rows): array
+    {
+        $entries = [];
+        $rank = 0;
+        $previousScore = null;
+
+        foreach ($rows as $position => $row) {
+            $bestScore = (int) $row['bestScore'];
+
+            // The rank follows the position, except on a tie where it stays put:
+            // the position keeps counting, so the player after a pair of seconds
+            // is fourth.
+            if ($bestScore !== $previousScore) {
+                $rank = $position + 1;
+                $previousScore = $bestScore;
+            }
+
+            $entries[] = $this->toEntry($row, $rank);
+        }
+
+        return $entries;
+    }
+
+    /**
+     * The single place where an aggregate row becomes an entry: the casts of the
+     * four columns are written once, not once per query.
+     *
+     * @param array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string} $row
+     */
+    private function toEntry(array $row, int $rank): LeaderboardEntry
+    {
+        return new LeaderboardEntry(
+            $rank,
+            (int) $row['userId'],
+            $row['nickname'],
+            (int) $row['bestScore'],
+            (int) $row['playedSessions'],
+        );
     }
 }

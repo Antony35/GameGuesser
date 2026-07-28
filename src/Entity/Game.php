@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_game_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_game_rawg_id', columns: ['rawg_id'])]
-final class Game implements \Stringable
+final class Game
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -76,13 +76,13 @@ final class Game implements \Stringable
         }
     }
 
-    public function isPlayable(): bool
-    {
-        return null !== $this->localImage;
-    }
-
-    public function __toString(): string
-    {
-        return $this->title;
+    /**
+     * A game without a cover cannot be guessed, so the random pick leaves it out.
+     *
+     * A PHP 8.4 virtual property: no ORM attribute, so Doctrine ignores it and
+     * the value is derived on every read rather than stored and kept in sync.
+     */
+    public bool $playable {
+        get => null !== $this->localImage;
     }
 }

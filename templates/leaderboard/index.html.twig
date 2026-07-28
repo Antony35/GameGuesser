@@ -1,0 +1,71 @@
+{% extends 'base.html.twig' %}
+
+{# A macro and not a component: a table row carries no logic worth a PHP class,
+   and it is only ever rendered here. It exists because the same four cells are
+   needed twice — inside the top, and in the footer for the player who is not. #}
+{% macro row(entry, highlighted) %}
+    <tr class="leaderboard__row{{ highlighted ? ' is-you' : '' }}">
+        <td class="leaderboard__rank" data-rank="{{ entry.rank }}">{{ entry.rank }}</td>
+        <td class="leaderboard__player">{{ entry.nickname }}</td>
+        <td class="leaderboard__played">{{ entry.playedSessions }}</td>
+        <td><twig:ScoreBadge :score="entry.bestScore" /></td>
+    </tr>
+{% endmacro %}
+
+{% block title %}Classement — GameGuesser{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/leaderboard.css') }}">
+{% endblock %}
+
+{% block body %}
+    <section class="leaderboard">
+        <header class="leaderboard__header">
+            <h1>Classement</h1>
+            <p class="leaderboard__lead">
+                La meilleure partie de chaque joueur. Les parties jouées sans compte n'y figurent pas.
+            </p>
+        </header>
+
+        {% if entries is empty %}
+            <p class="leaderboard__empty">
+                Personne n'a encore terminé de partie.
+                <a href="{{ path('app_home') }}">À toi d'ouvrir le tableau.</a>
+            </p>
+        {% else %}
+            <table class="leaderboard__table">
+                <caption class="visually-hidden">Meilleurs scores, du plus élevé au plus faible</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Rang</th>
+                        <th scope="col">Joueur</th>
+                        <th scope="col">Parties</th>
+                        <th scope="col">Meilleur score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                        {# The line of the player reading the page is compared on
+                           the user id rather than the nickname: an id cannot be
+                           typed by somebody else. It is never printed. #}
+                        {{ _self.row(entry, app.user and entry.userId == app.user.id) }}
+                    {% endfor %}
+                </tbody>
+
+                {% if own_entry %}
+                    {# Outside the top: shown apart so the ranks above stay contiguous. #}
+                    <tfoot>
+                        {{ _self.row(own_entry, true) }}
+                    </tfoot>
+                {% endif %}
+            </table>
+
+            {% if unranked %}
+                <p class="leaderboard__empty">
+                    Tu n'as pas encore terminé de partie.
+                    <a href="{{ path('app_home') }}">Lances-en une.</a>
+                </p>
+            {% endif %}
+        {% endif %}
+    </section>
+{% endblock %}

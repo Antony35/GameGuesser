@@ -7,8 +7,8 @@ namespace App\Controller;
 use App\Config\GameRules;
 use App\Service\RevealCalculator;
 use App\Service\ScoreCalculator;
+use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -27,16 +27,18 @@ final class HomeController extends AbstractController
     ) {
     }
 
+    /** @return array<string, mixed> */
     #[Route('/', name: 'app_home', methods: ['GET'])]
-    public function __invoke(): Response
+    #[Template('home/index.html.twig')]
+    public function __invoke(): array
     {
-        return $this->render('home/index.html.twig', [
+        return [
             'round_duration' => $this->rules->roundDuration,
             'round_tiles' => $this->rules->roundTiles,
             'session_rounds' => $this->rules->roundsPerSession,
             'base_score' => $this->rules->baseScore,
             'reveal_interval' => $this->revealCalculator->interval(),
             'penalty_per_tile' => $this->scoreCalculator->penaltyPerTile(),
-        ]);
+        ];
     }
 }

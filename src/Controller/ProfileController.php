@@ -7,9 +7,8 @@ namespace App\Controller;
 use App\Config\GameRules;
 use App\Entity\User;
 use App\Repository\GameSessionRepository;
-use App\Service\ScoreCalculator;
+use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -40,12 +39,13 @@ final class ProfileController extends AbstractController
 
     public function __construct(
         private readonly GameSessionRepository $sessions,
-        private readonly ScoreCalculator $scoreCalculator,
         private readonly GameRules $rules,
     ) {
     }
 
+    /** @return array<string, mixed> */
     #[Route('/profile', name: 'app_profile', methods: ['GET'])]
+    #[Template('profile/index.html.twig')]
     #[IsGranted(User::ROLE_USER)]
     public function __invoke(
         #[CurrentUser] User $user,
@@ -53,15 +53,17 @@ final class ProfileController extends AbstractController
         // is a 404, so the offset computed in the repository can never go negative.
         #[MapQueryParameter(filter: \FILTER_VALIDATE_INT, options: ['min_range' => 1])]
         int $page = 1,
-    ): Response {
+    ): array {
         $paginator = $this->sessions->paginateForUser($user, $page, self::PER_PAGE);
 
-        return $this->render('profile/index.html.twig', [
+        return [
             'sessions' => $paginator,
             'page' => $page,
             'pages' => max(1, (int) ceil(\count($paginator) / self::PER_PAGE)),
             'rounds_total' => $this->rules->roundsPerSession,
-            'max_score' => $this->scoreCalculator->maxSessionScore($this->rules->roundsPerSession),
-        ]);
+            // No max_score any more: the ScoreBadge component computes it from
+            // ScoreCalculator, so three controllers no longer have to remember
+            // to pass the same number.
+        ];
     }
 }

@@ -1,0 +1,94 @@
+/* Leaderboard page. The ScoreBadge it renders is styled in components.css. */
+
+.leaderboard {
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.leaderboard__header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.leaderboard__lead {
+    color: var(--color-text-muted);
+    margin: 0;
+}
+
+.leaderboard__empty {
+    padding: 2rem;
+    text-align: center;
+    color: var(--color-text-muted);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}
+
+.leaderboard__table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.leaderboard__table th {
+    padding: 0.85rem 1rem;
+    text-align: left;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-text-muted);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.leaderboard__table td {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+.leaderboard__table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* The player reading the page, wherever their line sits. */
+.leaderboard__row.is-you {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.leaderboard__table tfoot td {
+    border-top: 2px solid var(--color-border);
+}
+
+.leaderboard__rank {
+    width: 4rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+
+/* Podium colours, driven by the rank the server computed. */
+.leaderboard__rank[data-rank="1"] { color: #ffd166; }
+.leaderboard__rank[data-rank="2"] { color: #cbd5e1; }
+.leaderboard__rank[data-rank="3"] { color: #d9a066; }
+
+.leaderboard__player {
+    font-weight: 600;
+}
+
+.leaderboard__played {
+    width: 6rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (width <= 560px) {
+    .leaderboard__played {
+        display: none;
+    }
+
+    .leaderboard__table th:nth-child(3) {
+        display: none;
+    }
+}

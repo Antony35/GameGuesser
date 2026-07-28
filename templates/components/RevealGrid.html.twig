@@ -1,0 +1,8 @@
+{# Purely decorative: the tiles carry no information, hence aria-hidden.
+   No coordinates either — CSS Grid places them in document order, and
+   reveal_controller.js addresses them by that same order. #}
+<div{{ attributes.defaults({class: 'cover__grid'}) }} aria-hidden="true">
+    {% for _ in 1..this.tiles %}
+        <span class="tile" data-reveal-target="tile"></span>
+    {% endfor %}
+</div>

@@ -11,7 +11,12 @@
 {% block body %}
     <section class="result">
         <p class="result__eyebrow">Partie terminée</p>
-        <h1 class="result__score">{{ session.totalScore }} <span>/ {{ max_score }} points</span></h1>
+
+        {# The maximum is no longer passed by the controller: the component asks
+           ScoreCalculator for it. #}
+        <h1 class="result__score">
+            <twig:ScoreBadge :score="session.totalScore" class="score-badge--large" />
+        </h1>
         {% set found = session.foundCount %}
         <p class="result__summary">
             {{ found > 1 ? "#{found} jeux trouvés" : "#{found} jeu trouvé" }} sur {{ rounds_total }}.

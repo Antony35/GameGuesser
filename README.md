@@ -219,7 +219,7 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 | **`POST`** | `/play` | `app_play_start` | public | Crée une `GameSession` + ses 5 `Round`, redirige vers la manche 1 |
 | `GET` | `/play/{session}/round/{number}` | `app_play_round` | `PLAY` | Écran de jeu (grille + timer + champ réponse) — **sans le titre dans le HTML** |
 | `GET` | `/play/{session}/round/{number}/image` | `app_play_image` | `PLAY` | Proxy d'image à URL neutre |
-| `POST` | `/play/{session}/round/{number}/answer` | `app_play_answer` | `PLAY` | Soumission AJAX → JSON `{correct, score, revealedTiles, title?}` |
+| `POST` | `/play/{session}/round/{number}/answer` | `app_play_answer` | `PLAY` | Soumission AJAX → JSON `{correct, statusLabel, score, roundOver, sessionOver, title?, sessionScore, nextUrl}` |
 | `POST` | `/play/{session}/round/{number}/skip` | `app_play_skip` | `PLAY` | "Je ne sais pas" / timeout → JSON avec le titre |
 | `GET` | `/play/{session}/result` | `app_play_result` | `PLAY` | Récap de la partie terminée |
 | `GET` | `/leaderboard` | `app_leaderboard` | public | Classement |
@@ -231,7 +231,13 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 
 **Pourquoi `POST /play`** : créer une entité sur un `GET` est un effet de bord sur une méthode censée être sûre — et **Turbo Drive (installé) précharge les liens au survol**, ce qui remplirait la base de parties fantômes. Le bouton "Jouer" est donc un `<form method="post">`.
 
-**Classement** : meilleur `totalScore` par utilisateur, parmi les sessions `Finished` avec `user IS NOT NULL`, top 20 — requête dédiée dans `GameSessionRepository` (DQL / QueryBuilder, pas de tri en PHP).
+**Classement** : meilleur `totalScore` par utilisateur, parmi les sessions `Finished` avec `user IS NOT NULL`, top 20 — requête dédiée dans `GameSessionRepository` (DQL / QueryBuilder, pas de tri en PHP). C'est un `GROUP BY` : une ligne par joueur, quel que soit son nombre de parties. L'exclusion des invités est portée par le **`INNER JOIN` sur `s.user`** — une partie sans propriétaire n'a aucune ligne à joindre — et non par un `IS NOT NULL` qui répéterait ce que la jointure fait déjà.
+
+Le classement lit `totalScore` et non la somme des manches : `GameSession::finish()` l'y a figée, et c'est précisément la raison d'être de la colonne (le profil, lui, affiche `currentScore()` puisqu'une partie peut y être encore en cours).
+
+**Rang partagé en cas d'égalité** (1, 2, 2, 4) : calculé en PHP dans le repository, transporté par le DTO `LeaderboardEntry`. SQL le ferait avec `RANK() OVER (ORDER BY …)`, mais les *window functions* sont hors de portée de DQL et descendre en SQL natif pour quatre lignes de PHP est un mauvais échange. Un `loop.index` dans le template était exclu : il séparerait deux ex æquo sans raison lisible.
+
+**Ligne « et toi ? »** : un joueur connecté absent du top 20 voit son propre rang en pied de tableau — `COUNT` des joueurs strictement au-dessus, +1. Un joueur qui n'a jamais terminé de partie n'est pas classé dernier : il n'est pas classé du tout, et lit un message.
 
 ---
 
@@ -280,10 +286,14 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 - `base.html.twig` : layout général (nav, footer, blocks `stylesheets` / `javascripts` / `body`).
 - Héritage : **toutes** les pages étendent `base.html.twig`. `admin/base.html.twig` étend lui-même le layout racine (héritage à deux niveaux).
 - **Composants réutilisables** — deux niveaux volontairement distincts :
-  - *Twig Components* (`symfony/ux-twig-component`, **à installer** — il ne fait pas encore partie des dépendances) pour les composants porteurs de logique : `ScoreBadge`, `CarteJeu`, `GrilleRevelation` ;
+  - *Twig Components* (`symfony/ux-twig-component`, **installé au lot 5**) pour les composants porteurs de logique : `ScoreBadge`, `RevealGrid` ;
   - simples `{% include %}` pour les fragments statiques : `_nav.html.twig`, `_footer.html.twig`, `_flash_messages.html.twig`.
 
-*(Si l'ajout d'une dépendance n'est pas souhaité, tout peut se faire en `{% include %}` avec paramètres — la contrainte "composants Twig" est satisfaite dans les deux cas, mais les Twig Components sont plus proches de ce qui se pratique aujourd'hui.)*
+**Pourquoi un composant plutôt qu'un `{% include %}`** : un Twig Component est une **classe**, donc il reçoit des services par autowiring. `ScoreBadge` injecte `ScoreCalculator` et calcule lui-même le score maximal d'une partie ; avant lui, `PlayController::result()` et `ProfileController` passaient tous deux un `max_score` au template et le classement en aurait fait un troisième — trois occasions de diverger sur ce que vaut une partie parfaite. `RevealGrid` lit de la même façon le nombre de cases dans `GameRules` : aucun template n'écrit plus « 25 ».
+
+Le `GameCard` prévu à l'origine n'existe pas : aucune page ne liste de jeux avant le CRUD admin du lot 6. Une classe sans appelant n'est pas créée d'avance.
+
+**Où vit le CSS d'un composant** : dans `assets/styles/components.css`, importée par `app.css` — donc chargée partout. `ScoreBadge` s'affiche sur trois pages qui chargent trois feuilles différentes (`game.css`, `auth.css`, `leaderboard.css`) : son style ne peut pas dépendre de celle qui est présente. Seul le *placement* du composant dans une mise en page reste dans la feuille de la page.
 
 ---
 
@@ -312,7 +322,9 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour beaucoup de valeur :
 
 - **Unitaires** (sans base) : `AnswerValidator` (accents, articles, sous-titres, chiffres romains, garde-fou numérique, seuils limites), `ScoreCalculator` (0 / 25 cases / bornes), `RevealCalculator` (grâce, plafond), `GameRules` (invariants refusés au démarrage), les transitions de `Round` et `GameSession`, et `GameSessionManager` sur `MockClock` (réponse juste, réponse fausse, hors délai, abandon vs timeout, manche déjà close, clôture au retour sur l'onglet).
-- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. Le lot 4 y ajoute les **deux branches du `GameSessionVoter`** (la partie d'un joueur connecté est en 403 pour un autre joueur, comme celle d'un invité l'est pour un autre invité), le parcours inscription → connexion automatique, le mot de passe qui n'atteint jamais la base en clair, `/profile` privé, et l'historique qui ignore les parties d'invité jouées depuis le même navigateur. À venir avec le lot 6 : accès refusé à `/admin/*` sans `ROLE_ADMIN`.
+- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. Le lot 4 y ajoute les **deux branches du `GameSessionVoter`** (la partie d'un joueur connecté est en 403 pour un autre joueur, comme celle d'un invité l'est pour un autre invité), le parcours inscription → connexion automatique, le mot de passe qui n'atteint jamais la base en clair, `/profile` privé, et l'historique qui ignore les parties d'invité jouées depuis le même navigateur. Le lot 5 y ajoute le classement — l'ordre par meilleure partie, les invités exclus, les parties en cours exclues, les ex æquo à rang partagé, la ligne du joueur hors top 20 — parce que tout s'y joue dans le SQL : simuler le repository ne testerait que le template. Un test verrouille aussi la taille de la grille rendue par `RevealGrid`, plus aucun template ne portant le nombre 25, et un autre le proxy de jaquette : nom de fichier neutre et `Cache-Control: private`. À venir avec le lot 6 : accès refusé à `/admin/*` sans `ROLE_ADMIN`.
+
+L'isolation par transaction, le catalogue de test et le démarrage d'une partie vivent dans `tests/DatabaseTestCase.php`, dont héritent les trois classes fonctionnelles — elles en portaient trois copies.
 
 Les tests fonctionnels ont besoin de la base de test et des identifiants du conteneur Docker. Ils se lancent donc **par la CLI Symfony**, comme les commandes console :
 
@@ -335,7 +347,7 @@ symfony php vendor/bin/phpunit
 | Au moins un traitement de formulaire | Formulaires Symfony **avec validation et CSRF** : `RegistrationFormType`, `JeuType`, `RawgImportType` — [§5](#5-pages--routes), [§7](#7-intégration-api-rawg--commande-symfony) |
 | Assets (JS, CSS) | AssetMapper + Stimulus + CSS maison — [§8](#8-assets-js--css) |
 | BDD relationnelle, ORM, Entity, Doctrine, migrations | PostgreSQL 16, 6 entités dont 2 ManyToMany, migrations versionnées — [§4](#4-modèle-de-données), [§10](#10-stack-technique-état-réel-du-projet) |
-| Composants Twig et héritage | `base.html.twig` + héritage à 2 niveaux + Twig Components — [§9](#9-composants-twig--héritage) |
+| Composants Twig et héritage | `base.html.twig` + héritage à 2 niveaux + Twig Components `ScoreBadge` / `RevealGrid` — [§9](#9-composants-twig--héritage) |
 | Authentification | `security-bundle`, `form_login`, 3 rôles, `GameSessionVoter` — [§3](#3-rôles-utilisateurs--authentification), [§2.4](#24-modèle-dexécution-serveur-autoritaire) |
 | Services | 5 services métier injectés, aucune logique dans les contrôleurs — [§6](#6-services-métier-logique-isolée-hors-contrôleurs) |
 | *Aller plus loin* | Commande console d'import, API externe RAWG, panel admin, Voter, tests |
@@ -375,6 +387,13 @@ symfony php vendor/bin/phpunit
 - ✅ **Écran intermédiaire entre deux manches** : le titre, la jaquette complète et le score s'affichent, le joueur passe à la suite par un bouton — c'est là qu'on apprend les jeux qu'on ne connaissait pas.
 - ✅ **Un seul endpoint pour l'abandon et le délai** (`POST …/skip`) : le serveur compare le temps écoulé à la durée de la manche pour trancher entre `Skipped` et `Failed`, le client ne le déclare pas.
 - ✅ **Une seule source pour les règles du jeu** : `GameRules` porte les cinq nombres et leurs invariants ; les services et contrôleurs le reçoivent au lieu de réinjecter les `parameters` chacun de leur côté. Une règle ne se recalcule jamais dans un template.
+- ✅ **Les contrôleurs ne rendent pas, ils retournent des données.** Le template est déclaré par `#[Template]` à côté de `#[Route]`, l'action retourne un `array` — plus aucun `$this->render()` dans le projet. Le listener de Twig Bridge conserve tout ce que faisait `AbstractController::render()` : il appelle `createView()` sur les formulaires et répond **422** quand l'un d'eux est soumis invalide. Une action qui redirige garde le type `array|Response` : dès qu'elle rend une `Response`, le listener s'efface.
+- ✅ **Ex æquo au classement : rang partagé** (1, 2, 2, 4), calculé dans le repository, jamais un `loop.index` de template.
+- ✅ **Le classement affiche son rang au joueur connecté hors du top 20**, et distingue « pas encore classé » de « classé dernier ».
+- ✅ **Un Twig Component n'est créé que s'il a un appelant** : `ScoreBadge` et `RevealGrid` au lot 5, `GameCard` seulement quand le CRUD admin listera des jeux.
+- ✅ **Les valeurs dérivées d'une entité sont des propriétés virtuelles PHP 8.4**, pas des getters : `GameSession::$currentScore`, `$foundCount`, `$currentRound` et `Game::$playable` s'écrivent `{ get => … }`. Sans attribut ORM, Doctrine les ignore — aucune colonne, aucune valeur à tenir synchronisée. Les templates ne changent pas : Twig résout `session.currentScore` de la même façon. Une méthode reste une méthode dès qu'elle prend un argument (`GameSession::round(int)`).
+- ✅ **Le JSON d'une manche ne transporte que ce que le navigateur lit.** Le statut brut et le nombre de cases y voyageaient sans être affichés : l'entité les garde, le client compte ses propres cases.
+- ✅ **`#[Cache]` porte la fraîcheur du proxy d'image, pas sa visibilité.** `BinaryFileResponse` se déclare `public` dans son propre constructeur, et l'attribut n'écrase jamais une directive déjà posée : le `public: false` est donc passé au constructeur. Un test fonctionnel verrouille `private, max-age=3600` — sans lui, la bascule vers l'attribut aurait rendu les jaquettes publiquement cachables sans que rien ne le signale.
 - ✅ **Le temps est une dépendance, pas un effet de bord** : `GameSessionManager` reçoit `ClockInterface`, `RevealCalculator` et les entités reçoivent l'instant en argument. Personne n'appelle `new \DateTimeImmutable()` en cachette, donc tout est testable à la seconde près.
 - ✅ **Entités `final`** : Doctrine 3.6 sur PHP 8.4 utilise les *lazy objects* natifs, il n'y a plus de proxy généré à hériter.
 - ✅ `Genre` / `Platform` : vraies entités Doctrine en ManyToMany avec `Game`.
@@ -383,7 +402,6 @@ symfony php vendor/bin/phpunit
 
 ## 15. Points encore ouverts
 
-- Ajouter ou non `symfony/ux-twig-component` (vs `{% include %}` partout) — [§9](#9-composants-twig--héritage).
 - Durée de rétention des parties d'invités avant purge (proposition : 7 jours).
 - Nombre de manches par partie : 5 (paramétrable via `services.yaml`) — à confirmer une fois le jeu jouable.
 - Un échec de jeton CSRF sur une route de jeu remonte en « authentifie-toi » au lieu de 403, l'attribut `IsCsrfTokenValid` n'ayant pas d'option `statusCode` contrairement à `IsGranted`. **Le lot 4 a aggravé le symptôme** : ce qui donnait un 401 est devenu une **redirection 302 vers `/login`** maintenant qu'un `form_login` fournit un point d'entrée. `reveal_controller.js` suivrait la redirection, verrait un 200 et casserait sur `response.json()`. Le cas ne se produit pas en usage normal — le CSRF *stateless* valide d'abord par `Sec-Fetch-Site`/`Origin`, que tout `fetch()` same-origin envoie — mais la correction (un `AuthenticationEntryPoint` qui répond en JSON quand la requête en demande) reste à faire au lot 8 avec les pages d'erreur.

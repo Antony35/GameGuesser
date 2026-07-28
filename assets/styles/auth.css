@@ -159,15 +159,11 @@
     font-size: 0.9rem;
 }
 
+/* The badge itself is styled in components.css; only its placement in the grid
+   belongs here — a grid item stretches by default, which would blow the pill up
+   to the whole column. */
 .history__score {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-
-.history__max {
-    font-weight: 400;
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
+    justify-self: start;
 }
 
 .history__action {

@@ -13,7 +13,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: PlatformRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_platform_name', columns: ['name'])]
 #[ORM\UniqueConstraint(name: 'uniq_platform_rawg_id', columns: ['rawg_id'])]
-final class Platform implements \Stringable
+final class Platform
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -34,10 +34,5 @@ final class Platform implements \Stringable
         public ?int $rawgId = null,
     ) {
         $this->games = new ArrayCollection();
-    }
-
-    public function __toString(): string
-    {
-        return $this->name;
     }
 }

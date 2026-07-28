@@ -13,11 +13,11 @@ use Symfony\Component\Filesystem\Filesystem;
  * Covers never live under public/: their file name is derived from the title and
  * would give the answer away. They are only reachable through the proxy route.
  */
-final class CoverStorage
+final readonly class CoverStorage
 {
     public function __construct(
-        #[Autowire('%app.covers_dir%')] private readonly string $directory,
-        private readonly Filesystem $filesystem = new Filesystem(),
+        #[Autowire('%app.covers_dir%')] private string $directory,
+        private Filesystem $filesystem = new Filesystem(),
     ) {
     }
 

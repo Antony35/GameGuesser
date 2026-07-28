@@ -47,7 +47,7 @@ final class ScoreCalculatorTest extends TestCase
 
     public function testMaxSessionScore(): void
     {
-        self::assertSame(5000, $this->calculator()->maxSessionScore(5));
+        self::assertSame(5000, $this->calculator()->maxSessionScore());
     }
 
     public function testNegativeTileCountIsRejected(): void

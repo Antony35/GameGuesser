@@ -13,13 +13,16 @@ use App\Enum\RoundStatus;
  * A typed object rather than an array: PHPStan knows its shape, and the title
  * can only be filled here, by the two named constructors that close a round.
  * A wrong answer physically cannot leak it.
+ *
+ * It carries what the browser is told, nothing more. The tile count used to
+ * travel here too: the entity already stores it, the browser counts its own,
+ * and nothing ever read it back.
  */
 final readonly class RoundOutcome
 {
     private function __construct(
         public bool $correct,
         public RoundStatus $status,
-        public int $revealedTiles,
         public int $score,
         public ?string $title,
         public bool $sessionOver,
@@ -27,9 +30,9 @@ final readonly class RoundOutcome
     }
 
     /** Round still open: the player may try again until the timer runs out. */
-    public static function wrongAnswer(int $revealedTiles): self
+    public static function wrongAnswer(): self
     {
-        return new self(false, RoundStatus::InProgress, $revealedTiles, 0, null, false);
+        return new self(false, RoundStatus::InProgress, 0, null, false);
     }
 
     /** Round closed, whatever the reason: this is where the title is released. */
@@ -38,7 +41,6 @@ final readonly class RoundOutcome
         return new self(
             RoundStatus::Found === $round->status,
             $round->status,
-            $round->revealedTiles ?? 0,
             $round->score,
             $round->game->title,
             $sessionOver,
@@ -53,11 +55,13 @@ final readonly class RoundOutcome
      * Declaring the shape lets PHPStan check the payload instead of watching an
      * array<string, mixed> being filled key by key across two classes.
      *
+     * Every key here is read by reveal_controller.js. The raw status value and
+     * the tile count used to travel too and were never displayed: the browser
+     * counts its own tiles, and a status it does not branch on is a label.
+     *
      * @return array{
      *     correct: bool,
-     *     status: string,
      *     statusLabel: string,
-     *     revealedTiles: int,
      *     score: int,
      *     roundOver: bool,
      *     sessionOver: bool,
@@ -70,9 +74,7 @@ final readonly class RoundOutcome
     {
         return [
             'correct' => $this->correct,
-            'status' => $this->status->value,
             'statusLabel' => $this->status->label(),
-            'revealedTiles' => $this->revealedTiles,
             'score' => $this->score,
             'roundOver' => $this->status->isOver(),
             'sessionOver' => $this->sessionOver,

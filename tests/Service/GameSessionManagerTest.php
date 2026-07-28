@@ -109,7 +109,7 @@ final class GameSessionManagerTest extends TestCase
 
         self::assertTrue($outcome->correct);
         self::assertSame(RoundStatus::Found, $outcome->status);
-        self::assertSame(6, $outcome->revealedTiles);
+        self::assertSame(6, $round->revealedTiles);
         self::assertSame(760, $outcome->score);
         self::assertSame('Hades', $outcome->title, 'A closed round may release the title.');
         self::assertSame(760, $round->score);
@@ -142,7 +142,7 @@ final class GameSessionManagerTest extends TestCase
         self::assertFalse($outcome->correct);
         self::assertSame(RoundStatus::Failed, $outcome->status);
         self::assertSame(0, $outcome->score);
-        self::assertSame(25, $outcome->revealedTiles);
+        self::assertSame(25, $round->revealedTiles);
     }
 
     /**

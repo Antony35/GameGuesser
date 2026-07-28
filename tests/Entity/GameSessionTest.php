@@ -22,10 +22,10 @@ final class GameSessionTest extends TestCase
         $session = $this->sessionWithRounds(3);
         [$first, $second] = $session->rounds->toArray();
 
-        self::assertSame($first, $session->currentRound());
+        self::assertSame($first, $session->currentRound);
 
         $first->markFound(5, 800, $this->at('10:00:10'));
-        self::assertSame($second, $session->currentRound());
+        self::assertSame($second, $session->currentRound);
     }
 
     public function testThereIsNoCurrentRoundOnceEveryRoundIsClosed(): void
@@ -36,7 +36,7 @@ final class GameSessionTest extends TestCase
             $round->markSkipped(0, $this->at('10:00:10'));
         }
 
-        self::assertNull($session->currentRound());
+        self::assertNull($session->currentRound);
     }
 
     public function testARoundIsFoundByItsNumber(): void
@@ -52,13 +52,13 @@ final class GameSessionTest extends TestCase
         $session = $this->sessionWithRounds(3);
         [$first, $second] = $session->rounds->toArray();
 
-        self::assertSame(0, $session->currentScore());
+        self::assertSame(0, $session->currentScore);
 
         $first->markFound(5, 800, $this->at('10:00:10'));
         $second->markSkipped(10, $this->at('10:00:30'));
 
-        self::assertSame(800, $session->currentScore());
-        self::assertSame(1, $session->foundCount());
+        self::assertSame(800, $session->currentScore);
+        self::assertSame(1, $session->foundCount);
     }
 
     public function testFinishingFreezesTheTotal(): void

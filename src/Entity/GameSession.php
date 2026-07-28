@@ -102,32 +102,23 @@ final class GameSession
         }
     }
 
+    /**
+     * The three values below are PHP 8.4 virtual properties: they are read like
+     * fields, computed on every read, and carry no ORM attribute — so Doctrine
+     * never sees them and no column exists for them. A trivial getter has no
+     * place in this project, and that holds for computed values too.
+     */
+
     /** The round being played: the first one still open, null once all are closed. */
-    public function currentRound(): ?Round
-    {
-        foreach ($this->rounds as $round) {
-            if (!$round->status->isOver()) {
-                return $round;
-            }
-        }
-
-        return null;
+    public ?Round $currentRound {
+        get => array_find(
+            $this->rounds->toArray(),
+            static fn (Round $round): bool => !$round->status->isOver(),
+        );
     }
 
-    public function round(int $number): ?Round
-    {
-        foreach ($this->rounds as $round) {
-            if ($round->number === $number) {
-                return $round;
-            }
-        }
-
-        return null;
-    }
-
-    public function foundCount(): int
-    {
-        return \count(array_filter(
+    public int $foundCount {
+        get => \count(array_filter(
             $this->rounds->toArray(),
             static fn (Round $round): bool => RoundStatus::Found === $round->status,
         ));
@@ -139,12 +130,20 @@ final class GameSession
      * The single place where round scores are summed: this is what the running
      * total of the play screen shows, and what finish() freezes into totalScore.
      */
-    public function currentScore(): int
-    {
-        return array_sum(array_map(
+    public int $currentScore {
+        get => array_sum(array_map(
             static fn (Round $round): int => $round->score,
             $this->rounds->toArray(),
         ));
+    }
+
+    /** Takes an argument, so it stays a method. */
+    public function round(int $number): ?Round
+    {
+        return array_find(
+            $this->rounds->toArray(),
+            static fn (Round $round): bool => $round->number === $number,
+        );
     }
 
     /** Closes the session and freezes its total. Idempotent. */
@@ -154,7 +153,7 @@ final class GameSession
             return;
         }
 
-        $this->totalScore = $this->currentScore();
+        $this->totalScore = $this->currentScore;
         $this->status = GameSessionStatus::Finished;
         $this->endedAt = $endedAt;
     }

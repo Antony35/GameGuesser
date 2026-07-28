@@ -47,13 +47,10 @@ final readonly class AnswerValidator
             return false;
         }
 
-        foreach ($this->candidates($title) as $candidate) {
-            if ($this->matches($normalizedAnswer, $candidate)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $this->candidates($title),
+            fn (string $candidate): bool => $this->matches($normalizedAnswer, $candidate),
+        );
     }
 
     /**
