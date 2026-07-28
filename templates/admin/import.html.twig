@@ -1,0 +1,42 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block admin_title %}Importer depuis RAWG{% endblock %}
+
+{% block admin_body %}
+    <div class="admin-form">
+        <p class="admin-form__notice">
+            L'import interroge <a href="https://rawg.io/apidocs" target="_blank" rel="noopener noreferrer">RAWG</a>
+            et récupère les jeux les plus populaires, jaquette comprise. Un jeu déjà présent
+            n'est jamais dupliqué ni écrasé : seules ses informations manquantes sont complétées.
+            Un jeu sans jaquette exploitable est écarté, puisqu'il serait indevinable.
+        </p>
+
+        {% if not rawg_available %}
+            <p class="admin-form__notice admin-form__notice--warning">
+                Les listes de genres et de plateformes n'ont pas pu être chargées : l'import
+                est indisponible tant que RAWG ne répond pas.
+            </p>
+        {% endif %}
+
+        {{ form_start(form) }}
+            {{ form_row(form.limit) }}
+
+            <div class="admin-form__columns">
+                {{ form_row(form.genre) }}
+                {{ form_row(form.platform) }}
+            </div>
+
+            <p class="admin-form__actions">
+                <button type="submit" class="btn btn--primary" {{ rawg_available ? '' : 'disabled' }}>
+                    Lancer l'import
+                </button>
+                <a class="btn btn--ghost" href="{{ path('app_admin_game_index') }}">Retour au catalogue</a>
+            </p>
+        {{ form_end(form) }}
+
+        <p class="admin-form__notice">
+            Au-delà de {{ max_limit }} jeux, passe par la console :
+            <code>symfony console app:import-games --limit=200 --genre=action</code>
+        </p>
+    </div>
+{% endblock %}

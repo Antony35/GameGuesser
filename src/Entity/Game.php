@@ -22,6 +22,18 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[UniqueEntity(fields: ['slug'], message: 'Un jeu portant ce titre existe déjà.')]
 final class Game
 {
+    /**
+     * What a valid game is, stated once.
+     *
+     * Same reasoning as the account policy living on User: the RAWG import has
+     * to leave out an aberrant release year before it ever reaches the
+     * validator, and reading these is what stops it from restating 1970 on its
+     * own — the web form and the importer cannot drift apart on what a game is.
+     */
+    public const int TITLE_MAX_LENGTH = 255;
+    public const int RELEASE_YEAR_MIN = 1970;
+    public const int RELEASE_YEAR_MAX = 2100;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -40,7 +52,7 @@ final class Game
     public ?string $imageUrl = null;
 
     #[ORM\Column(nullable: true)]
-    #[Assert\Range(min: 1970, max: 2100)]
+    #[Assert\Range(min: self::RELEASE_YEAR_MIN, max: self::RELEASE_YEAR_MAX)]
     public ?int $releaseYear = null;
 
     /** @var Collection<int, Genre> */
@@ -52,9 +64,9 @@ final class Game
     public private(set) Collection $platforms;
 
     public function __construct(
-        #[ORM\Column(length: 255)]
+        #[ORM\Column(length: self::TITLE_MAX_LENGTH)]
         #[Assert\NotBlank]
-        #[Assert\Length(max: 255)]
+        #[Assert\Length(max: self::TITLE_MAX_LENGTH)]
         public string $title,
 
         #[ORM\Column(length: 255)]

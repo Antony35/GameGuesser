@@ -100,7 +100,7 @@ score = max(0, 1000 - 40 * revealedTiles)
 | Abandon / timeout (`POST`) | Score 0, statut de la manche figé, **le titre est renvoyé à ce moment-là seulement**. |
 | Manche déjà terminée | Toute nouvelle soumission est rejetée (409) — empêche de rejouer une manche pour améliorer son score. |
 
-**Anti-spoiler de l'image** : les URLs RAWG contiennent le slug du jeu (`media.rawg.io/.../the-witcher-3.jpg`) — l'inspecteur du navigateur donnerait la réponse. L'image est donc servie par une **route proxy à URL neutre** : `GET /play/{session}/round/{number}/image`. À l'import, la couverture est téléchargée dans un répertoire **non public** (`var/covers/{rawgId}.jpg`) ; le proxy la renvoie en `BinaryFileResponse` (repli : streaming via HttpClient si le fichier local est absent).
+**Anti-spoiler de l'image** : les URLs RAWG contiennent le slug du jeu (`media.rawg.io/.../the-witcher-3.jpg`) — l'inspecteur du navigateur donnerait la réponse. L'image est donc servie par une **route proxy à URL neutre** : `GET /play/{session}/round/{number}/image`. À l'import, la couverture est téléchargée dans un répertoire **non public** (`var/covers/{slug}.{ext}`, l'extension suivant celle de l'URL RAWG) ; le proxy la renvoie en `BinaryFileResponse`.
 
 **Une seule manche est atteignable à la fois** : `GET /play/{session}/round/{number}` redirige vers la manche en cours si le numéro demandé n'est pas le sien. Sans cette garde, revenir sur une manche close redonnerait 45 s de jaquette, et sauter en avant permettrait de démarrer les cinq manches en parallèle.
 
@@ -236,7 +236,7 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 
 **Une seule règle d'accès en `access_control`** : `^/admin` → `ROLE_ADMIN`. C'est le seul
 endroit où un préfixe d'URL vaut mieux qu'un attribut par route — il couvre une section
-entière, y compris le `/admin/import` que le lot 7 écrira. Partout ailleurs, la protection
+entière, y compris le `/admin/import` que le lot 7 a écrit. Partout ailleurs, la protection
 reste un `#[IsGranted]` posé à côté du `#[Route]`.
 
 **Pourquoi `POST /play`** : créer une entité sur un `GET` est un effet de bord sur une méthode censée être sûre — et **Turbo Drive (installé) précharge les liens au survol**, ce qui remplirait la base de parties fantômes. Le bouton "Jouer" est donc un `<form method="post">`.
@@ -253,7 +253,8 @@ Le classement lit `totalScore` et non la somme des manches : `GameSession::finis
 
 ## 6. Services métier (logique isolée, hors contrôleurs)
 
-- **`GameImportService`** : appelle l'API RAWG (`HttpClient`), mappe le JSON vers `Game` / `Genre` / `Platform`, télécharge la couverture dans `var/covers/`, ignore les doublons (`rawgId`) et les jeux sans image, persiste. Utilisé **à l'identique** par la commande console et par le contrôleur admin. Retourne un DTO `ImportResult { imported, skipped, errors }`.
+- **`RawgClient`** : tout ce que le projet sait dire à RAWG, et rien d'autre. Il parle HTTP et rend des tableaux ; il ne touche ni Doctrine ni la notion de jeu. C'est cette séparation qui rend l'import testable contre un `MockHttpClient` sans base, et le mapping testable sans réseau.
+- **`GameImportService`** : mappe le JSON vers `Game` / `Genre` / `Platform`, télécharge la couverture dans `var/covers/`, déduplique par `rawgId` puis par `slug`, écarte les jeux sans image, **valide chaque `Game` avant de le persister** (un seul titre trop long ferait autrement échouer le `flush` final et perdrait tous les autres), puis flushe une fois. Utilisé **à l'identique** par la commande console et par le contrôleur admin. Retourne un DTO `ImportResult { created, duplicates, rejected, errors }` — trois issues plutôt qu'un `skipped` unique, parce que « tu avais déjà ces 38 jeux » et « 6 étaient inexploitables » n'appellent pas la même réaction.
 - **`GameRules`** : les cinq nombres qui définissent le jeu (durée, cases, grâce, score de base, manches par partie), lus une seule fois depuis les `parameters` et validés une seule fois. Tous les services ci-dessous le reçoivent au lieu de réinjecter les paramètres un par un.
 - **`AnswerValidator`** : normalisation + candidats + Levenshtein ([§2.2](#22-validation-de-la-réponse--champ-libre-avec-tolérance)). Sans dépendance externe.
 - **`ScoreCalculator`** : score d'une manche à partir du nombre de cases révélées ([§2.3](#23-scoring)).
@@ -266,15 +267,44 @@ Le classement lit `totalScore` et non la somme des manches : `GameSession::finis
 
 ## 7. Intégration API RAWG + commande Symfony
 
-- Commande : `php bin/console app:import-games --limit=50 --genre=action`
-  - appelle `GameImportService` ;
-  - barre de progression (`ProgressBar`) ;
-  - affiche le nombre de jeux importés / ignorés (doublons, sans image).
-- **Pagination obligatoire** : RAWG plafonne `page_size` à **40** — un `--limit=50` implique donc 2 requêtes. La boucle de pagination vit dans le service, pas dans la commande.
-- **Panel admin web** : le formulaire `/admin/import` appelle le **même service** — zéro duplication de logique.
-- Clé API via variable d'environnement `RAWG_API_KEY` (à ajouter dans `.env`, valeur réelle dans `.env.local` non commité), injectée en paramètre du service — jamais en dur. RAWG attend la clé en paramètre de requête `?key=`.
-- Le plan gratuit de RAWG **exige une attribution** : mention "Powered by RAWG" avec lien dans le footer.
-- L'appel réseau doit gérer les échecs (timeout, 401 clé invalide, 429 quota) : `try/catch` sur `TransportExceptionInterface`, message d'erreur remonté à l'admin, log Monolog.
+- Commande : `symfony console app:import-games --limit=50 --genre=action --platform=nintendo-switch`
+  - construit un `RawgImportInput` et le passe à `GameImportService` ;
+  - barre de progression (`ProgressBar`), démarrée au premier jeu reçu pour qu'un filtre
+    invalide n'affiche pas une barre pleine au-dessus de son erreur ;
+  - récapitule importés / déjà connus / écartés, plus le total de jeux jouables.
+- **Le client HTTP est un `scoped_client`**, déclaré dans `framework.yaml` : `base_uri`,
+  `timeout`, `retry_failed` et surtout `query: { key: '%env(RAWG_API_KEY)%' }`. La clé
+  voyage donc sur chaque requête sans qu'une seule concaténation existe en PHP —
+  `RawgClient` ne voit jamais le secret. L'injection se fait par le **nom du paramètre**
+  (`HttpClientInterface $rawgClient` ↔ client `rawg.client`).
+- **Pagination obligatoire** : RAWG plafonne `page_size` à **40** et le fait *silencieusement*
+  (`page_size=100` répond 200 avec 40 résultats). `--limit=50` implique donc 2 requêtes. La
+  boucle vit dans le service, la commande ne compte pas les pages. Le `page_size` reste
+  constant d'une page à l'autre : RAWG pagine par offset, donc rétrécir la dernière page
+  décalerait tout ce qui suit.
+- **Panel admin web** : `/admin/import` (`RawgImportType`) construit le *même*
+  `RawgImportInput` et lit le *même* `ImportResult`. Aucune règle d'import n'existe deux
+  fois. Seule différence, portée par un **groupe de validation** `web` : 40 jeux maximum par
+  import depuis le navigateur, la commande n'ayant pas cette limite.
+- **Filtres validés avant le premier appel.** RAWG répond à un filtre inconnu par un `200 OK`
+  avec `count: 0` — et `platforms` n'accepte que des **ids**, si bien que `platforms=pc`
+  (un slug pourtant plausible) importe zéro jeu sans rien signaler. Les listes `/genres` et
+  `/platforms` sont donc lues une fois, mises en cache une semaine (`CacheInterface`), et un
+  slug absent lève une `UnknownRawgFilterException` qui affiche les valeurs acceptées.
+- Le plan gratuit de RAWG **exige une attribution** : lien vers RAWG dans le footer.
+- Les échecs réseau sont traduits en une exception de domaine unique
+  (`RawgUnavailableException`) : timeout, 401 clé invalide, 429 quota. Le statut est lu
+  avant `toArray(false)` — sans quoi une `ClientException` recopierait l'URL, **clé API
+  comprise**, dans les logs. Message remonté à l'admin, log Monolog.
+
+**Ce que l'import fait d'un jeu qu'il connaît déjà** : il le complète, il ne le réécrit
+jamais. Un jeu est retrouvé par `rawgId`, à défaut par `slug` — cette seconde branche est ce
+qui permet à un jeu saisi à la main d'être **adopté** (il gagne son `rawgId`) au lieu de
+percuter l'index unique. Ensuite, seuls les trous sont comblés (`??=`) : année manquante,
+jaquette manquante, collections vides. Un titre corrigé dans le panel survit à tous les
+imports suivants — c'est la contrepartie de la décision du lot 6 de garder l'édition
+complète. Les genres et plateformes suivent la même règle d'adoption, par `rawgId` puis par
+nom, sans quoi un second « Action » violerait `uniq_genre_name`.
 
 ---
 
@@ -421,9 +451,8 @@ symfony php vendor/bin/phpunit
   main ne doit pas emporter cinq manches.
 - ✅ **Le slug est dérivé du titre à la création, puis figé.** C'est l'identité du jeu ; le
   titre n'en est que l'étiquette. Le recalculer à chaque édition renommerait le fichier de
-  jaquette (`{slug}.{ext}`) à chaque correction de typo. Contrepartie assumée : renommer un
-  jeu depuis l'admin puis relancer `app:seed-games` créerait un doublon, la commande
-  cherchant sur le slug dérivé du titre.
+  jaquette (`{slug}.{ext}`) à chaque correction de typo. Les jeux importés, eux, reprennent
+  le slug que RAWG leur donne — voir la décision du lot 7 plus bas.
 - ✅ **Le formulaire de jeu se lie à l'entité, pas à un DTO.** `RegistrationInput` existait
   pour empêcher le mot de passe en clair d'atteindre `User` ; aucun champ n'est dangereux
   ici, et le seul non mappé est l'upload. `Game` gardant un constructeur exigeant, c'est
@@ -460,6 +489,38 @@ symfony php vendor/bin/phpunit
   `UserRepository` dont l'unique méthode déléguerait à `count([])`, et le projet ne crée pas
   de repository sans requête propre. Il affiche à la place les joueurs qui ont terminé une
   partie — le nombre qui dit si le jeu est joué.
+- ✅ **Un jeu importé garde le slug que RAWG lui donne.** Le Slugger reste la règle pour un
+  jeu saisi à la main, mais RAWG garantit l'unicité des siens et distingue `hitman` (2000)
+  de `hitman-2016` — deux homonymes re-slugués depuis leur titre se percuteraient sur
+  `uniq_game_slug`. Bénéfice inattendu et vérifié : les 25 jeux du catalogue manuel
+  portaient déjà les slugs de RAWG, donc le premier import les a **reconnus et adoptés** au
+  lieu de les dupliquer.
+- ✅ **Un import comble les trous, il n'écrase jamais.** Année, jaquette ou collections
+  absentes sont complétées ; un titre corrigé dans le panel ne bouge plus. C'est le pendant
+  de la décision du lot 6 de garder l'édition admin complète *parce que* RAWG produit des
+  données à corriger — écraser annulerait ces corrections à chaque import. Les collections
+  ne sont remplies que si elles sont vides : y ajouter ferait revenir un genre qu'un admin
+  a délibérément retiré.
+- ✅ **Les filtres d'import sont validés contre les référentiels RAWG avant le premier
+  appel.** RAWG répond `200 OK / count: 0` à un filtre inconnu, et `platforms` n'accepte que
+  des ids : `platforms=pc` n'importe rien et ne dit rien. Les listes `/genres` et
+  `/platforms` sont donc lues une fois et mises en cache une semaine — ce qui permet
+  d'écrire `--platform=nintendo-switch` plutôt que `--platform=7`, et de répondre à une
+  faute de frappe par la liste des valeurs acceptées.
+- ✅ **Le plafond de l'import web est une contrainte de groupe, pas un second DTO.**
+  `RawgImportInput` porte `#[Assert\LessThanOrEqual(40, groups: ['web'])]` ; le formulaire
+  valide `['Default', 'web']`, la commande `Default` seul. Une classe de plus aurait dupliqué
+  les trois champs pour n'en contraindre qu'un.
+- ✅ **La clé RAWG est portée par un `scoped_client`, pas par le service.** `query: { key: … }`
+  dans `framework.yaml` la place sur chaque requête sortante ; aucune ligne de PHP ne
+  concatène le secret, et la lecture du statut avant `toArray()` l'empêche d'atterrir dans
+  un message d'exception.
+- ✅ **Le catalogue manuel a été supprimé.** `app:seed-games` et `data/games.php` remplissaient
+  la base en attendant que RAWG revienne ; l'import et le CRUD admin couvrent les deux cas,
+  et le projet ne garde pas de code que rien n'appelle. Les tests n'en dépendaient pas :
+  `DatabaseTestCase::seedGames()` construit ses propres entités. Contrepartie assumée : la
+  mise en route d'une installation neuve passe désormais par RAWG ou par la saisie manuelle
+  dans le panel.
 - ✅ `Genre` / `Platform` : vraies entités Doctrine en ManyToMany avec `Game`.
 - ✅ Priorité "aller plus loin" : panel admin + commande d'import RAWG.
 - ✅ Stack figée : Symfony 8.1, PHP 8.4, PostgreSQL 16, AssetMapper (cf. [§10](#10-stack-technique-état-réel-du-projet)).
@@ -468,8 +529,16 @@ symfony php vendor/bin/phpunit
 
 - Durée de rétention des parties d'invités avant purge (proposition : 7 jours).
 - Nombre de manches par partie : 5 (paramétrable via `services.yaml`) — à confirmer une fois le jeu jouable.
-- Un échec de jeton CSRF sur une route de jeu remonte en « authentifie-toi » au lieu de 403, l'attribut `IsCsrfTokenValid` n'ayant pas d'option `statusCode` contrairement à `IsGranted`. **Le lot 4 a aggravé le symptôme** : ce qui donnait un 401 est devenu une **redirection 302 vers `/login`** maintenant qu'un `form_login` fournit un point d'entrée. `reveal_controller.js` suivrait la redirection, verrait un 200 et casserait sur `response.json()`. Le cas ne se produit pas en usage normal — le CSRF *stateless* valide d'abord par `Sec-Fetch-Site`/`Origin`, que tout `fetch()` same-origin envoie — mais la correction (un `AuthenticationEntryPoint` qui répond en JSON quand la requête en demande) reste à faire au lot 8 avec les pages d'erreur.
+- Un échec de jeton CSRF sur une route de jeu remonte en « authentifie-toi » au lieu de 403, l'attribut `IsCsrfTokenValid` n'ayant pas d'option `statusCode` contrairement à `IsGranted`. **Le lot 4 a aggravé le symptôme** : ce qui donnait un 401 est devenu une **redirection 302 vers `/login`** maintenant qu'un `form_login` fournit un point d'entrée. `reveal_controller.js` suivrait la redirection, verrait un 200 et casserait sur `response.json()`. Le cas ne se produit pas en usage normal — le CSRF *stateless* valide d'abord par `Sec-Fetch-Site`/`Origin`, que tout `fetch()` same-origin envoie — mais la correction (un `AuthenticationEntryPoint` qui répond en JSON quand la requête en demande) reste à faire au **lot 9** avec les pages d'erreur, le lot 8 portant le formulaire de contact.
 - Les contrôles d'accès du jeu gardent `statusCode: 403` ; `/profile` ne le met pas, et c'est voulu : un visiteur qui arrive là **manque** vraiment d'une connexion, la redirection vers le formulaire est la bonne réponse.
+- **L'import web est synchrone**, d'où le plafond de 40. Le passer en `Messenger` le rendrait
+  asynchrone et lèverait la limite, mais demanderait un transport, un worker et un écran de
+  suivi — hors du périmètre d'un projet d'apprentissage dont la commande console couvre déjà
+  les gros volumes.
+- **Deux formats de jaquettes coexistent.** RAWG expose `background_image`, un artwork
+  paysage, quand le catalogue manuel utilisait des jaquettes Steam 600×900. La grille 5×5
+  étant carrée, le jeu n'en souffre pas ; l'écran de fin de manche, lui, affiche des images
+  de proportions différentes. Corrigeable au lot 9 par un `object-fit` sur le récap.
 
 ## LINTER
 ### PHP CS 

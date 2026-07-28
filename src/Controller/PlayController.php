@@ -79,7 +79,7 @@ final class PlayController extends AbstractController
             $gameSession = $this->gameSessionManager->start($user, $httpSession->getId());
         } catch (NotEnoughGamesException $exception) {
             $this->addFlash('error', \sprintf(
-                'Le catalogue ne contient que %d jeu(x) jouable(s), il en faut %d. Lance « symfony console app:seed-games ».',
+                'Le catalogue ne contient que %d jeu(x) jouable(s), il en faut %d. Lance « symfony console app:import-games ».',
                 $exception->available,
                 $exception->required,
             ));

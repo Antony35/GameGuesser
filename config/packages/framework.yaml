@@ -8,6 +8,27 @@ framework:
     #esi: true
     #fragments: true
 
+    http_client:
+        scoped_clients:
+            # A dedicated client for the RAWG API. Everything that is true of
+            # every RAWG call is declared once, here, so RawgClient never builds
+            # a URL nor sees the API key.
+            rawg.client:
+                base_uri: 'https://api.rawg.io/api/'
+                # RAWG authenticates through a query parameter. Declared as a
+                # default, it rides along on every request without a single
+                # concatenation in PHP: the secret stays in the environment.
+                query:
+                    key: '%env(RAWG_API_KEY)%'
+                timeout: 5          # seconds to first byte
+                max_duration: 20    # hard ceiling for the whole exchange
+                # RAWG answers 502 often enough that the plan of this project
+                # once had to work around it. Retries are backed off, and only
+                # idempotent GETs are ever retried.
+                retry_failed:
+                    max_retries: 2
+                    delay: 500
+
 when@test:
     framework:
         test: true
