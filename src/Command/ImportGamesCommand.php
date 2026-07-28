@@ -17,14 +17,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Fills the catalogue from RAWG.
  *
- * The command owns no import rule whatsoever: it builds a RawgImportInput,
- * hands it to GameImportService and prints the ImportResult. /admin/import does
- * exactly the same three things through a form. Everything that could differ
- * between the two — pagination, deduplication, cover download — lives in the
- * service, where a single test covers both.
- *
- * Rerunning it is safe by construction: a game already in the catalogue is
- * recognised and completed, never duplicated nor overwritten.
+ * Owns no import rule: it builds a RawgImportInput, hands it to
+ * GameImportService and prints the ImportResult, exactly as /admin/import does.
+ * Rerunning it is safe — a known game is completed, never duplicated.
  */
 #[AsCommand(
     name: 'app:import-games',
@@ -60,11 +55,10 @@ final class ImportGamesCommand
 
         $io->title('Import RAWG');
 
-        // The bar starts on the first game rather than before the call: the
-        // service resolves the filters first, and a run that dies on an unknown
-        // genre would otherwise leave a bar sitting at 100% above the error.
-        // Sized on the ceiling, since the real total is unknown until the last
-        // page comes back — progressFinish() fills whatever is left.
+        // Started on the first game and not before the call: the service resolves
+        // the filters first, and a run dying on an unknown genre would leave a bar
+        // sitting above the error. Sized on the ceiling, the real total being
+        // unknown until the last page — progressFinish() fills what is left.
         $started = false;
         $onProgress = function () use ($io, $input, &$started): void {
             if (!$started) {

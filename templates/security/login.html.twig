@@ -1,8 +1,7 @@
 {% extends 'base.html.twig' %}
 
-{# Hand-written form and not a FormType: form_login reads the raw request
-   parameters in the firewall, long before a controller could bind anything. A
-   form class here would only render fields nothing ever maps back to. #}
+{# Hand-written and not a FormType: form_login reads the raw request parameters
+   in the firewall, long before a controller could bind anything. #}
 
 {% block title %}Connexion — GameGuesser{% endblock %}
 

@@ -23,12 +23,7 @@ class GameSessionRepository extends ServiceEntityRepository
         parent::__construct($registry, GameSession::class);
     }
 
-    /**
-     * Loads a session with its rounds and their games in a single query.
-     *
-     * Without the addSelect on the joins, rendering the recap would fire one
-     * query per round and one more per game (N+1).
-     */
+    /** addSelect on the joins: without it the recap is one query per round, plus one per game. */
     public function findWithRounds(int $id): ?GameSession
     {
         /** @var GameSession|null $session */
@@ -45,13 +40,9 @@ class GameSessionRepository extends ServiceEntityRepository
     }
 
     /**
-     * One page of a player's history, rounds included.
-     *
-     * Doctrine's Paginator rather than a bare setMaxResults: the rounds are
-     * joined and selected, so LIMIT 10 would apply to the joined rows — ten
-     * rounds, which is two sessions. The Paginator issues a first query for the
-     * ids of the page, then fetches those sessions whole. fetchJoinCollection
-     * is what turns that behaviour on.
+     * Paginator and not a bare setMaxResults: with the rounds joined, LIMIT 10
+     * would cut through joined rows and return two sessions. fetchJoinCollection
+     * is what makes it fetch the page's ids first, then those sessions whole.
      *
      * @return Paginator<GameSession>
      */
@@ -71,14 +62,10 @@ class GameSessionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Aggregates over the finished sessions, for the admin dashboard.
-     *
-     * COUNT(DISTINCT IDENTITY(s.user)) skips the null user ids on its own, so
-     * guests drop out of the player count without a condition saying so — while
-     * still being counted in the sessions, which they did play.
-     *
-     * COALESCE because an empty table makes AVG and MAX return null, and the DTO
-     * takes an int and a float.
+     * COUNT(DISTINCT IDENTITY(s.user)) skips null user ids on its own, so guests
+     * leave the player count without a condition saying so — while still being
+     * counted in the sessions, which they did play. COALESCE because an empty
+     * table makes AVG and MAX return null.
      */
     public function statistics(): SessionStatistics
     {
@@ -102,14 +89,10 @@ class GameSessionRepository extends ServiceEntityRepository
     /**
      * Best finished session of every registered player, best first.
      *
-     * One aggregate query and no sorting in PHP: the leaderboard is a GROUP BY,
-     * not a findAll() the controller would rearrange. totalScore is read rather
-     * than recomputed from the rounds because finish() froze it there — that is
-     * the whole reason the column exists.
-     *
-     * The inner join on s.user is what excludes guest sessions: their user_id is
-     * null, so they simply have no row to join to. Spelling out
-     * "s.user IS NOT NULL" on top of it would only restate what the join does.
+     * totalScore is read and not recomputed from the rounds: finish() froze it
+     * there, which is the whole reason the column exists. The inner join on
+     * s.user is what excludes guests — their user_id is null, so they have no row
+     * to join to.
      *
      * @return list<LeaderboardEntry>
      */
@@ -118,9 +101,8 @@ class GameSessionRepository extends ServiceEntityRepository
         /** @var list<array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}> $rows */
         $rows = $this->bestScoreQuery()
             ->orderBy('bestScore', 'DESC')
-            // A tie broken by nickname, so two players on the same score keep the
-            // same order from one page load to the next. Without it the database
-            // is free to return them in any order it likes.
+            // Ties broken by nickname, so the order is stable from one page load
+            // to the next rather than left to the database.
             ->addOrderBy('u.nickname', 'ASC')
             ->setMaxResults($limit)
             ->getQuery()
@@ -129,12 +111,7 @@ class GameSessionRepository extends ServiceEntityRepository
         return $this->withRanks($rows);
     }
 
-    /**
-     * Where a single player stands, for the line shown to someone outside the top.
-     *
-     * Null when they have never finished a session: they are not ranked last,
-     * they are not ranked at all.
-     */
+    /** Null when they never finished a session: not ranked last, not ranked at all. */
     public function entryFor(User $user): ?LeaderboardEntry
     {
         /** @var array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}|null $row */
@@ -148,11 +125,10 @@ class GameSessionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Rank held by a player whose best score is $bestScore, ex aequo included.
+     * Rank held by a player scoring $bestScore, ex aequo included.
      *
      * Native SQL because this counts groups, not rows: the aggregate has to sit
-     * in a subquery of the FROM clause, which DQL does not allow — it only takes
-     * subqueries in SELECT and WHERE.
+     * in a FROM subquery, and DQL only takes subqueries in SELECT and WHERE.
      */
     private function rankFor(int $bestScore): int
     {
@@ -168,17 +144,15 @@ class GameSessionRepository extends ServiceEntityRepository
             )
             ->fetchOne();
 
-        // Everyone strictly above, plus the player themselves: the same shared
-        // rank as withRanks() gives inside the top.
+        // Everyone strictly above, plus themselves: the shared rank withRanks()
+        // gives inside the top.
         return (int) $better + 1;
     }
 
     /**
-     * The aggregate both public methods share, minus the ordering.
-     *
-     * Selecting u.id rather than the whole User keeps this a plain scalar query:
-     * hydrating entities to display a nickname would load every player of the
-     * page for nothing.
+     * The aggregate both public methods share, minus the ordering. Selecting
+     * u.id keeps it scalar: hydrating a User to print a nickname would load every
+     * player of the page for nothing.
      */
     private function bestScoreQuery(): QueryBuilder
     {
@@ -192,12 +166,11 @@ class GameSessionRepository extends ServiceEntityRepository
     }
 
     /**
-     * Turns the aggregate rows into ranked entries, ties sharing a rank: 1, 2, 2, 4.
+     * Ranked entries, ties sharing a rank: 1, 2, 2, 4.
      *
-     * Computed here and not in the template, where it would be a loop.index that
-     * splits ex aequo apart for no reason the reader can see. SQL could do it
-     * with RANK() OVER (ORDER BY ...), but window functions are out of reach of
-     * DQL, and dropping to native SQL for four lines of PHP is a bad trade.
+     * Here and not in a template, where a loop.index would split ex aequo apart.
+     * RANK() OVER would do it in SQL, but window functions are out of reach of
+     * DQL and native SQL is a bad trade for four lines of PHP.
      *
      * @param list<array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}> $rows
      *
@@ -212,9 +185,8 @@ class GameSessionRepository extends ServiceEntityRepository
         foreach ($rows as $position => $row) {
             $bestScore = (int) $row['bestScore'];
 
-            // The rank follows the position, except on a tie where it stays put:
-            // the position keeps counting, so the player after a pair of seconds
-            // is fourth.
+            // The rank follows the position except on a tie, where it stays put
+            // while the position keeps counting: after two seconds comes fourth.
             if ($bestScore !== $previousScore) {
                 $rank = $position + 1;
                 $previousScore = $bestScore;
@@ -227,8 +199,8 @@ class GameSessionRepository extends ServiceEntityRepository
     }
 
     /**
-     * The single place where an aggregate row becomes an entry: the casts of the
-     * four columns are written once, not once per query.
+     * The one place an aggregate row becomes an entry, so the four casts are
+     * written once rather than once per query.
      *
      * @param array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string} $row
      */

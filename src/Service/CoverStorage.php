@@ -8,10 +8,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * Reads and writes game covers in a private directory.
+ * The only class that knows where covers live.
  *
- * Covers never live under public/: their file name is derived from the title and
- * would give the answer away. They are only reachable through the proxy route.
+ * Never under public/: a cover file is named after the slug, so serving it
+ * directly would put the answer in the network tab. A proxy route serves them.
  */
 final readonly class CoverStorage
 {

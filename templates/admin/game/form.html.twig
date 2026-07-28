@@ -1,15 +1,12 @@
 {% extends 'admin/base.html.twig' %}
 
-{# One template for both actions: the two forms differ by their title and their
-   submit label, not by their fields. A second file would be a copy waiting to
-   drift. #}
+{# One template for both actions: they differ by their labels, not their fields. #}
 {% block admin_title %}{{ game ? 'Éditer « ' ~ game.title ~ ' »' : 'Ajouter un jeu' }}{% endblock %}
 
 {% block admin_body %}
     <div class="admin-form">
-        {# form_start writes enctype="multipart/form-data" on its own, because
-           the form holds a FileType. Forgetting it by hand is the classic reason
-           an upload arrives empty. #}
+        {# form_start writes enctype="multipart/form-data" on its own, the FileType
+           being declared. Forgetting it by hand is why an upload arrives empty. #}
         {{ form_start(form) }}
             {{ form_row(form.title) }}
             {{ form_row(form.releaseYear) }}

@@ -13,17 +13,11 @@ use Symfony\Component\Validator\Constraints as Assert;
 /**
  * A registered player.
  *
- * Table name: "user" is a reserved word in PostgreSQL. Doctrine can quote it,
- * but every hand-written query would then need the quotes too, so the table is
- * named app_user once and for all.
+ * Table app_user: "user" is reserved in PostgreSQL, and a quoted table would
+ * need its quotes repeated in every hand-written query.
  *
- * This entity breaks the public-property rule of the project in three places,
- * and only because two interfaces demand it: getRoles(), getUserIdentifier()
- * and getPassword() are contracts of the security component, not accessors we
- * chose to write.
- *
- * No repositoryClass: the Doctrine user provider queries by email on its own and
- * nothing else needs a custom query yet.
+ * The three getters at the bottom are the only accessors of this project, and
+ * they are contracts of the security component rather than a choice.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'app_user')]
@@ -36,11 +30,7 @@ final class User implements UserInterface, PasswordAuthenticatedUserInterface
     public const string ROLE_USER = 'ROLE_USER';
     public const string ROLE_ADMIN = 'ROLE_ADMIN';
 
-    /**
-     * Account policy, in one place. RegistrationInput and CreateAdminCommand read
-     * these rather than repeat the numbers, so the web form and the console can
-     * never disagree on what a valid account is.
-     */
+    /** Account policy, read by RegistrationInput and CreateAdminCommand. */
     public const int EMAIL_MAX_LENGTH = 180;
     public const int NICKNAME_MIN_LENGTH = 3;
     public const int NICKNAME_MAX_LENGTH = 30;
@@ -54,19 +44,17 @@ final class User implements UserInterface, PasswordAuthenticatedUserInterface
     /**
      * Hashed password, never the one the player typed.
      *
-     * private(set) plus an explicitly named mutator: a public property would let
-     * `$user->password = $plainPassword` compile, and nothing would ever tell us.
-     *
-     * Nullable because it cannot be set before the object exists: hashing goes
-     * through hashPassword($user, $plain), the algorithm being configured per
-     * class. So a User is built, then given its hash, in that order.
+     * private(set) plus a named mutator: a public property would let
+     * `$user->password = $plainPassword` compile, and nothing would say so.
+     * Nullable because hashPassword() takes the User, so the object exists first
+     * and gets its hash second.
      */
     #[ORM\Column(length: 255, nullable: true)]
     public private(set) ?string $password = null;
 
     /**
-     * Extra roles only. ROLE_USER is added by getRoles() and never stored, so a
-     * row cannot exist with an empty role set.
+     * Extra roles only: getRoles() adds ROLE_USER and never stores it, so a row
+     * with an empty role set cannot exist.
      *
      * @var list<string>
      */
@@ -105,23 +93,18 @@ final class User implements UserInterface, PasswordAuthenticatedUserInterface
         return \in_array(self::ROLE_ADMIN, $this->roles, true);
     }
 
-    /**
-     * Required by UserInterface.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     public function getRoles(): array
     {
         return [...$this->roles, self::ROLE_USER];
     }
 
-    /** Required by UserInterface: what the firewall logs in with. */
+    /** What the firewall logs in with. */
     public function getUserIdentifier(): string
     {
         return $this->email;
     }
 
-    /** Required by PasswordAuthenticatedUserInterface. */
     public function getPassword(): ?string
     {
         return $this->password;

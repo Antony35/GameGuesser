@@ -11,8 +11,8 @@
             Plus tu réponds tôt, plus tu marques de points.
         </p>
 
-        {# A form and not a link: starting a session writes to the database, and
-           Turbo Drive prefetches links on hover, which would create ghost sessions. #}
+        {# A form and not a link: starting a session writes, and Turbo prefetches
+           links on hover. #}
         <form method="post" action="{{ path('app_play_start') }}">
             <twig:CsrfField />
             <button class="btn btn--primary btn--large" type="submit">

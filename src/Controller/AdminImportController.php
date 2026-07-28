@@ -20,15 +20,9 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Importing games from RAWG, from a browser.
  *
- * The route the ^/admin rule of security.yaml was written for back in batch 6,
- * before it existed — which is why there is no #[IsGranted] here either.
- *
- * The action is thin on purpose: build a RawgImportInput, hand it to
- * GameImportService, report the ImportResult. app:import-games does the same
- * three things. Neither of them knows how a game is deduplicated.
- *
- * Invokable: this controller has one action, and the CRUD next door already owns
- * everything else about a game.
+ * Thin on purpose: build a RawgImportInput, hand it to GameImportService, report
+ * the ImportResult. app:import-games does the same three things, and neither
+ * knows how a game is deduplicated.
  */
 #[Route('/admin/import', name: 'app_admin_import', methods: ['GET', 'POST'])]
 final class AdminImportController extends AbstractController
@@ -46,10 +40,9 @@ final class AdminImportController extends AbstractController
     #[Template('admin/import.html.twig')]
     public function __invoke(Request $request): array|Response
     {
-        // Fetched here rather than inside the FormType, and behind a catch: RAWG
-        // being down must render a page that says so, not a 500. The lists are
-        // served from the cache almost every time, so this is not a request per
-        // page view.
+        // Here and not in the FormType, and behind a catch: RAWG being down must
+        // render a page that says so, not a 500. The lists are cached, so this is
+        // not an API call per page view.
         try {
             $genres = $this->client->genres();
             $platforms = $this->client->platforms();
@@ -75,8 +68,7 @@ final class AdminImportController extends AbstractController
 
                 return $this->redirectToRoute('app_admin_game_index');
             } catch (RawgUnavailableException|UnknownRawgFilterException $exception) {
-                // Back to the form with the message: the admin can retry or pick
-                // another filter without retyping anything.
+                // Back to the form: the admin retries without retyping anything.
                 $this->addFlash('error', $exception->getMessage());
             }
         }
@@ -88,12 +80,7 @@ final class AdminImportController extends AbstractController
         ];
     }
 
-    /**
-     * Turns the tally into what the admin reads on the next page.
-     *
-     * Rejections are worth showing but not worth flooding: past a handful they
-     * say the same thing, and the counts already carry the volume.
-     */
+    /** Rejections are worth showing, not worth flooding: the counts carry the volume. */
     private function report(ImportResult $result): void
     {
         if (0 === $result->examined) {

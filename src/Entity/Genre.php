@@ -24,8 +24,8 @@ final class Genre
         public string $name,
 
         /**
-         * RAWG identifier, null for genres created by hand.
-         * PostgreSQL treats NULLs as distinct, so the unique index tolerates many of them.
+         * Null for genres created by hand. PostgreSQL treats NULLs as distinct,
+         * so the unique index tolerates as many as needed.
          */
         #[ORM\Column(nullable: true)]
         public ?int $rawgId = null,

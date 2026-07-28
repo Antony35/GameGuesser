@@ -17,22 +17,14 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Turns RAWG results into rows of this project's catalogue.
- *
- * Called identically by app:import-games and by /admin/import — the console and
- * the form build the same RawgImportInput and read the same ImportResult, so no
- * rule below exists twice.
+ * Turns RAWG results into rows of this project's catalogue, for the console
+ * command and the admin form alike.
  *
  * The rule that governs everything here: **an import never overwrites what is
- * already stored, it only fills gaps.** Batch 6 kept full manual editing in the
- * panel precisely because RAWG produces data worth correcting; overwriting would
- * undo those corrections on the next run. A known game therefore gains its
- * missing year or its missing cover, and nothing else moves.
+ * already stored, it only fills gaps.** RAWG produces data worth correcting by
+ * hand, and overwriting would undo those corrections on the next run.
  *
- * Not `final readonly`, unlike the pure services of this project: it holds a
- * per-run lookup cache. Twenty action games share one Genre row, and without it
- * the second game of the page would create a duplicate the first one has not
- * flushed yet.
+ * Not readonly, unlike the pure services: it holds a per-run lookup cache.
  */
 final class GameImportService
 {
@@ -57,10 +49,9 @@ final class GameImportService
     /**
      * Imports at most $input->limit games and reports what happened to each.
      *
-     * $onProgress is a plain callable rather than a dispatched event: the only
-     * subscriber this will ever have is a ProgressBar, and a callback keeps the
-     * Console component out of a service the web also calls. It receives the
-     * title just handled, so the console can name what it is working on.
+     * $onProgress is a callable and not a dispatched event: the only subscriber
+     * this will ever have is a ProgressBar, and a callback keeps the Console
+     * component out of a service the web also calls.
      *
      * @param callable(string): void|null $onProgress
      *
@@ -72,13 +63,11 @@ final class GameImportService
         $this->referenceCache = [];
         $this->seenSlugs = [];
 
-        // Resolved before the first search: an unknown filter must fail loudly
-        // rather than come back as an empty page.
-        //
-        // The reference lists arrive as first-class callables, not as arrays: an
-        // argument is evaluated whether or not the callee uses it, so passing
-        // $this->client->genres() would spend two API calls on every unfiltered
-        // import — the common case.
+        // Before the first search: an unknown filter must fail loudly rather than
+        // come back as an empty page. The lists are first-class callables and not
+        // arrays because an argument is evaluated whether the callee uses it or
+        // not — $this->client->genres() would cost two API calls on every
+        // unfiltered import, the common case.
         $genre = $this->resolveFilter($input->genre, 'Genre', $this->client->genres(...))?->slug;
         $platformId = $this->resolveFilter($input->platform, 'Plateforme', $this->client->platforms(...))?->id;
 
@@ -107,8 +96,8 @@ final class GameImportService
             ++$page;
         }
 
-        // One flush for the whole run. Every game was validated before being
-        // persisted, so nothing here can take the others down with it.
+        // One flush for the run: every game was validated before being persisted,
+        // so none can take the others down with it.
         $this->entityManager->flush();
 
         return $result;
@@ -148,9 +137,9 @@ final class GameImportService
             return;
         }
 
-        // RAWG has been known to repeat a game across two pages when its ranking
-        // shifts mid-import. findOneBy would not catch it: the first copy is
-        // persisted but not flushed, so it is invisible to a query.
+        // RAWG repeats a game across two pages when its ranking shifts mid-import,
+        // and findOneBy cannot catch it: the first copy is persisted but not
+        // flushed, so no query sees it.
         if (isset($this->seenSlugs[$slug])) {
             $result->recordDuplicate();
 
@@ -161,9 +150,8 @@ final class GameImportService
 
         $imageUrl = \is_string($row['background_image'] ?? null) ? $row['background_image'] : null;
 
-        // On the RAWG id first, then on the slug. The slug branch is what lets a
-        // game created by hand be recognised rather than duplicated — and it is
-        // the reason the RAWG slug is taken as-is instead of being re-derived.
+        // The slug branch is what recognises a game created by hand instead of
+        // duplicating it, and the reason the RAWG slug is taken as-is.
         $existing = $this->games->findOneBy(['rawgId' => $rawgId]) ?? $this->games->findOneBy(['slug' => $slug]);
 
         if (null !== $existing) {
@@ -174,8 +162,8 @@ final class GameImportService
         }
 
         if (null === $imageUrl) {
-            // No reason recorded: this is the ordinary case, and forty identical
-            // lines would bury the ones worth reading. The count carries it.
+            // No reason: the ordinary case, and forty identical lines would bury
+            // the ones worth reading.
             $result->recordRejected();
 
             return;
@@ -185,9 +173,8 @@ final class GameImportService
         $game->imageUrl = $imageUrl;
         $game->releaseYear = $this->releaseYear($row);
 
-        // Validated before anything is downloaded or persisted: a single title
-        // longer than the column would otherwise blow up the final flush and
-        // lose every other game of the run.
+        // Before anything is downloaded or persisted: one title longer than the
+        // column would blow up the final flush and lose the whole run.
         $violations = $this->validator->validate($game);
 
         if (0 !== \count($violations)) {
@@ -210,28 +197,27 @@ final class GameImportService
     }
 
     /**
-     * Completes a game already in the catalogue, without ever contradicting it.
-     *
-     * ??= is the whole policy in one operator: a value that is there stays.
+     * Completes a game already in the catalogue, never contradicting it: ??= is
+     * the whole policy in one operator.
      *
      * @param array<string, mixed> $row
      */
     private function fillGaps(Game $game, array $row, int $rawgId, ?string $imageUrl): void
     {
-        // Adoption: a game typed into the panel learns which RAWG entry it is,
-        // so the next run matches on the id and no longer depends on the slug.
+        // Adoption: a game typed into the panel learns which RAWG entry it is, so
+        // the next run matches on the id rather than on the slug.
         $game->rawgId ??= $rawgId;
         $game->releaseYear ??= $this->releaseYear($row);
         $game->imageUrl ??= $imageUrl;
 
-        // The one gap worth a network call: without a cover the game is out of
-        // the draw, which is the only gap that makes it unplayable.
+        // The one gap worth a network call: it is the only one that makes a game
+        // unplayable.
         if (!$game->playable && null !== $game->imageUrl) {
             $this->downloadCover($game);
         }
 
-        // Filled only when empty. Adding to a non-empty collection would bring
-        // back a genre an admin deliberately removed, on every single import.
+        // Only when empty: adding to a filled collection would bring back a genre
+        // an admin deliberately removed, on every import.
         if ($game->genres->isEmpty()) {
             $this->attachGenres($game, $row);
         }
@@ -271,11 +257,8 @@ final class GameImportService
     }
 
     /**
-     * RAWG dates are `YYYY-MM-DD`, absent, or occasionally older than the
-     * catalogue admits.
-     *
-     * An aberrant year drops to null instead of costing the game its import: the
-     * year is optional, it only decorates the end-of-round recap.
+     * An aberrant year drops to null instead of costing the game its import: it
+     * only decorates the end-of-round recap.
      *
      * @param array<string, mixed> $row
      */
@@ -311,15 +294,11 @@ final class GameImportService
     /**
      * A Genre or a Platform, from cache, from the database, or brand new.
      *
-     * One method for the two because they are the same row with a different
-     * table: same constructor, same unique name, same adoption path. Looked up
-     * by RAWG id first, then by name — the name branch is what recognises a
-     * reference created by hand, which carries no id and whose duplicate would
-     * violate uniq_genre_name.
+     * By RAWG id first, then by name — the name branch recognises a reference
+     * created by hand, whose duplicate would violate uniq_genre_name.
      *
-     * The per-run cache is what stops twenty action games from each creating
-     * their own "Action": the first one is persisted but not flushed, so a query
-     * cannot see it.
+     * The per-run cache stops twenty action games from each creating their own
+     * "Action": the first is persisted but not flushed, so no query sees it.
      *
      * @template T of Genre|Platform
      *

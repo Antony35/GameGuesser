@@ -12,11 +12,10 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Landing page: pitch and rules of the game.
+ * Landing page: pitch and rules.
  *
- * The rules it displays are read from GameRules and the two calculators, never
- * recomputed here: the page has to announce the very same numbers the game will
- * actually apply.
+ * Every number comes from GameRules or a calculator, never from here: the page
+ * has to announce exactly what the game will apply.
  */
 final class HomeController extends AbstractController
 {

@@ -1,8 +1,7 @@
 {% extends 'base.html.twig' %}
 
-{# The title of the game is not available in this template on purpose: the
-   controller never passes the Game entity, only scalars. It arrives in the JSON
-   of the answer, once the round is closed. #}
+{# The controller passes scalars only, never the Game: the title cannot be here.
+   It arrives in the JSON of a closed round. #}
 
 {% block title %}Manche {{ round_number }} — GameGuesser{% endblock %}
 
@@ -24,20 +23,17 @@
              data-reveal-answer-url-value="{{ path('app_play_answer', {session: session_id, number: round_number}) }}"
              data-reveal-skip-url-value="{{ path('app_play_skip', {session: session_id, number: round_number}) }}">
 
-        {# Left column: the cover only, so it can take all the height available. #}
         <div class="round__stage">
             <div class="cover">
                 <img class="cover__image"
                      src="{{ path('app_play_image', {session: session_id, number: round_number}) }}"
                      alt="Jaquette du jeu à deviner, masquée par une grille">
 
-                {# The grid knows its own size: it reads GameRules, this template
-                   no longer counts tiles. #}
+                {# The grid reads its size from GameRules. #}
                 <twig:RevealGrid />
             </div>
         </div>
 
-        {# Right column: everything the player reads and types, always in view. #}
         <div class="round__panel">
             <header class="round__header">
                 <p class="round__step">Manche <strong>{{ round_number }}</strong> / {{ rounds_total }}</p>

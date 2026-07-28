@@ -10,13 +10,8 @@ use App\Enum\RoundStatus;
 /**
  * What the server answers to a submission, before it becomes JSON.
  *
- * A typed object rather than an array: PHPStan knows its shape, and the title
- * can only be filled here, by the two named constructors that close a round.
- * A wrong answer physically cannot leak it.
- *
- * It carries what the browser is told, nothing more. The tile count used to
- * travel here too: the entity already stores it, the browser counts its own,
- * and nothing ever read it back.
+ * The constructor is private: the title can only be filled by closed(), so a
+ * wrong answer physically cannot leak it.
  */
 final readonly class RoundOutcome
 {
@@ -52,12 +47,6 @@ final readonly class RoundOutcome
      *
      * The two arguments are what the DTO cannot know on its own: the running
      * total belongs to the session, and building a URL is the controller's job.
-     * Declaring the shape lets PHPStan check the payload instead of watching an
-     * array<string, mixed> being filled key by key across two classes.
-     *
-     * Every key here is read by reveal_controller.js. The raw status value and
-     * the tile count used to travel too and were never displayed: the browser
-     * counts its own tiles, and a status it does not branch on is a label.
      *
      * @return array{
      *     correct: bool,

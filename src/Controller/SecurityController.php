@@ -15,27 +15,19 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
 /**
- * Login and logout.
- *
- * Neither action authenticates anything: form_login does the work in the
- * firewall, before the router is ever reached. login() only renders the form and
- * replays the last error, logout() is never executed at all.
+ * Login and logout — neither action authenticates anything. form_login does the
+ * work in the firewall, before the router is reached.
  */
 final class SecurityController extends AbstractController
 {
     /**
-     * The return type is array|Response because the redirect below is a Response
-     * like any other: the listener behind #[Template] steps aside as soon as the
-     * controller hands back one, and only renders when it gets an array.
-     *
      * @return array<string, mixed>|Response
      */
     #[Route('/login', name: 'app_login', methods: ['GET', 'POST'])]
     #[Template('security/login.html.twig')]
     public function login(AuthenticationUtils $authenticationUtils, #[CurrentUser] ?User $user): array|Response
     {
-        // Already logged in: the form would submit against the firewall and
-        // bounce right back here.
+        // Already logged in: the form would bounce right back here.
         if (null !== $user) {
             return $this->redirectToRoute('app_home');
         }
@@ -47,15 +39,10 @@ final class SecurityController extends AbstractController
     }
 
     /**
-     * What the visitor is told about a failed attempt.
-     *
      * Generic on the credentials, on purpose: naming which of the two was wrong
-     * tells them the other was right. Throttling is the exception — "wait a
-     * minute" leaks nothing about whether the account exists, and without it a
-     * locked out player reads "wrong password" and keeps trying.
-     *
-     * Mapped here and not in the template: which exception deserves which
-     * sentence is a decision, and a template is not where decisions live.
+     * says the other was right. Throttling is the exception — "wait a minute"
+     * leaks nothing about whether the account exists, and without it a locked out
+     * player reads "wrong password" and keeps trying.
      */
     private function errorMessage(?AuthenticationException $error): ?string
     {
@@ -67,11 +54,9 @@ final class SecurityController extends AbstractController
     }
 
     /**
-     * POST only: a GET would let a third-party site log the player out with a
-     * plain <img> tag, and Turbo Drive prefetches links on hover.
-     *
-     * The body is never reached — the firewall intercepts this path. The method
-     * exists to give the route a name.
+     * POST only: a GET would let a third-party <img> log the player out, and Turbo
+     * prefetches links on hover. The body is never reached — the firewall
+     * intercepts this path, and the method exists to give the route a name.
      */
     #[Route('/logout', name: 'app_logout', methods: ['POST'])]
     public function logout(): never

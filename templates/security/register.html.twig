@@ -11,10 +11,8 @@
         <h1 class="auth__title">Créer un compte</h1>
         <p class="auth__lead">Un pseudo, une adresse, et tes scores comptent.</p>
 
-        {# form_start / form_end rather than field by field: the FormType already
-           says which fields exist and in which order, repeating it here would
-           mean editing two files to add one. form_end also renders the hidden
-           CSRF field. #}
+        {# The FormType already says which fields exist and in which order.
+           form_end renders the hidden CSRF field. #}
         {{ form_start(form, {attr: {class: 'auth__form'}}) }}
             {{ form_errors(form) }}
             {{ form_rest(form) }}

@@ -7,14 +7,10 @@ namespace App\Exception;
 /**
  * Raised when RAWG could not be reached, or answered something unusable.
  *
- * A single exception for a network failure, an invalid key and an exhausted
- * quota: from where the caller stands they are the same event — no data came
- * back — and the difference only matters in the sentence shown to the admin.
- * That sentence is carried by the message, in French, because it is read by a
- * human in a console recap or a flash message rather than by code.
- *
- * The named constructors are what keep that wording in one place instead of
- * spreading it across the client's switch.
+ * One exception for a network failure, an invalid key and an exhausted quota:
+ * from where the caller stands no data came back, and the difference only shows
+ * in the sentence the admin reads — hence the named constructors, and hence
+ * French.
  */
 final class RawgUnavailableException extends \RuntimeException
 {
@@ -38,7 +34,6 @@ final class RawgUnavailableException extends \RuntimeException
         return new self(\sprintf('RAWG a répondu %d, ce qui n\'était pas prévu.', $status));
     }
 
-    /** The response was not the JSON object the client expected. */
     public static function malformedPayload(): self
     {
         return new self("RAWG a renvoyé une réponse illisible : le format de l'API a peut-être changé.");

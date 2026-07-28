@@ -7,14 +7,9 @@ namespace App\Exception;
 /**
  * Raised when an import filter names a genre or a platform RAWG does not know.
  *
- * This exception exists because of a trap worth stating: RAWG answers a bogus
- * filter with 200 OK and `count: 0`. `platforms=pc` — a slug that looks
- * perfectly reasonable, since that endpoint only accepts ids — imports nothing
- * and reports nothing. Without this check, a typo on the console would be
- * indistinguishable from "RAWG has no such game".
- *
- * The valid values travel with it: the message is read by someone who is about
- * to retype the command.
+ * RAWG answers a bogus filter with 200 OK and `count: 0` — `platforms=pc` looks
+ * reasonable but that endpoint only takes ids — so without this check a typo on
+ * the console would be indistinguishable from "RAWG has no such game".
  */
 final class UnknownRawgFilterException extends \InvalidArgumentException
 {
@@ -24,8 +19,9 @@ final class UnknownRawgFilterException extends \InvalidArgumentException
         public readonly string $slug,
         public readonly array $available,
     ) {
-        // Worded so that no agreement is needed: "Genre" is masculine and
-        // "Plateforme" feminine, and a shared sentence cannot inflect for both.
+        // The valid values travel with it: this is read by someone about to
+        // retype the command. Worded to need no agreement — "Genre" is masculine
+        // and "Plateforme" feminine.
         parent::__construct(\sprintf(
             "%s « %s » : valeur inconnue de RAWG. Valeurs acceptées :\n%s",
             $kind,

@@ -9,9 +9,9 @@ use Symfony\Component\String\UnicodeString;
 /**
  * Decides whether a free-text answer matches the title of a game.
  *
- * The same normalisation is applied to the player input and to the stored title,
- * then the two are compared with a length-aware Levenshtein threshold. No Doctrine,
- * no HTTP: the whole tolerance policy lives here and is covered by unit tests.
+ * The same normalisation runs on the player input and on the stored title, then
+ * the two are compared with a length-aware Levenshtein threshold. The whole
+ * tolerance policy lives here, and every rule below is covered by a unit test.
  */
 final readonly class AnswerValidator
 {
@@ -81,15 +81,11 @@ final readonly class AnswerValidator
         return array_values(array_unique($candidates));
     }
 
-    /**
-     * Normalisation pipeline: ASCII transliteration, lowercase, apostrophes dropped,
-     * remaining punctuation turned into spaces, roman numerals converted, leading
-     * article removed. levenshtein() works on bytes, so the output must be pure ASCII.
-     */
+    /** The output is pure ASCII: levenshtein() works on bytes. */
     public function normalize(string $value): string
     {
-        // Dropped before transliteration, which would expand them into letters
-        // ("™" becomes "(tm)") and glue them to the previous word.
+        // Before transliteration, which would expand them into letters ("™"
+        // becomes "(tm)") and glue them to the previous word.
         $value = str_replace(['™', '®', '©'], '', $value);
 
         $value = (new UnicodeString($value))->ascii()->lower()->toString();
@@ -117,8 +113,8 @@ final readonly class AnswerValidator
             return true;
         }
 
-        // Opus guard: "final fantasy 7" and "final fantasy 8" are two different games,
-        // and a long title would otherwise tolerate the single character between them.
+        // "final fantasy 7" and "final fantasy 8" are two different games, and a
+        // long title would otherwise tolerate the single character between them.
         if ($this->digitsOf($answer) !== $this->digitsOf($candidate)) {
             return false;
         }

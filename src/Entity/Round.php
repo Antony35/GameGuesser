@@ -10,16 +10,11 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * One game to guess inside a session.
  *
- * startedAt is the anchor of the whole anti-cheat model: the number of revealed
- * tiles and the score are recomputed from it on every submission, never read
- * from the browser.
+ * $startedAt anchors the whole anti-cheat model: the revealed tiles and the
+ * score are recomputed from it on every submission, never read from the browser.
  *
- * The transitions are methods rather than setters because they each write three
- * fields at once. Leaving them public would let a caller record a score without
- * closing the round.
- *
- * No repositoryClass: a Round is only ever reached through its GameSession, so
- * the default EntityRepository is enough — an empty subclass would be dead code.
+ * The transitions are methods and not setters because each writes three fields
+ * at once — a score can never be recorded without closing the round.
  */
 #[ORM\Entity]
 #[ORM\UniqueConstraint(name: 'uniq_round_session_number', columns: ['game_session_id', 'number'])]
@@ -63,7 +58,7 @@ final class Round
         $gameSession->addRound($this);
     }
 
-    /** Starts the clock. Idempotent: reloading the page must not reset the timer. */
+    /** Idempotent: reloading the page must not reset the timer. */
     public function start(\DateTimeImmutable $now): void
     {
         if (null !== $this->startedAt) {
@@ -92,9 +87,8 @@ final class Round
     }
 
     /**
-     * The tile order is derived from the identifier, so it is stable across
-     * reloads and different from one round to the next. Available only once the
-     * round is persisted, which is always the case when it is displayed.
+     * Seeds the tile order, so a reload shows the same partial image and no two
+     * rounds fall the same way. Falls back on the number before persistence.
      */
     public function revealSeed(): int
     {
@@ -104,12 +98,11 @@ final class Round
     /**
      * Anchors the round on a whole second.
      *
-     * Doctrine maps datetime_immutable to TIMESTAMP(0): the database drops the
-     * microseconds, so the value re-read on the next request would no longer be
-     * the one that rendered the page — up to a full second of drift, where the
-     * grace period only tolerates 300 ms. Storing a whole second keeps memory
-     * and database identical, and rounding up rather than down puts the leftover
-     * fraction on the player's side.
+     * Doctrine maps datetime_immutable to TIMESTAMP(0), so the database drops the
+     * microseconds and the value re-read next request would no longer be the one
+     * that rendered the page — up to a full second of drift, where the grace
+     * period tolerates 300 ms. Rounding up puts the leftover fraction on the
+     * player's side.
      */
     private static function nextWholeSecond(\DateTimeImmutable $moment): \DateTimeImmutable
     {

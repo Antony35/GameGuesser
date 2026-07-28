@@ -13,15 +13,11 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * The web face of app:import-games.
+ * The web face of app:import-games, bound to the same RawgImportInput.
  *
- * Bound to RawgImportInput, the same object the command builds, so the two entry
- * points cannot drift apart on what an import request is.
- *
- * The two reference lists arrive as options rather than being fetched here. A
- * FormType that called an HTTP API while being built would make every render of
- * this page depend on RAWG being up, with no way for the controller to say so —
- * the controller fetches them, catches the failure, and decides what to show.
+ * The reference lists arrive as options: a FormType calling an HTTP API while
+ * being built would make every render depend on RAWG being up, with no way for
+ * the controller to say so.
  */
 final class RawgImportType extends AbstractType
 {
@@ -40,8 +36,7 @@ final class RawgImportType extends AbstractType
                     'Jeux à examiner chez RAWG, %d au maximum depuis le panel. Les jeux déjà connus comptent dedans.',
                     RawgImportInput::WEB_MAX_LIMIT,
                 ),
-                // The real ceiling is the Assert on the DTO; these only spare a
-                // round trip. A hand-made POST still meets the constraint.
+                // The real ceiling is the Assert on the DTO; these spare a round trip.
                 'attr' => ['min' => 1, 'max' => RawgImportInput::WEB_MAX_LIMIT, 'autofocus' => true],
             ])
             ->add('genre', ChoiceType::class, [
@@ -64,8 +59,7 @@ final class RawgImportType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => RawgImportInput::class,
-            // The `web` group is what activates the per-import ceiling. The
-            // console validates Default alone and may ask for more.
+            // The `web` group activates the per-import ceiling.
             'validation_groups' => ['Default', 'web'],
             'genres' => [],
             'platforms' => [],
@@ -76,8 +70,7 @@ final class RawgImportType extends AbstractType
     }
 
     /**
-     * ChoiceType reads [label => value], which is the reverse of how a reference
-     * list reads.
+     * ChoiceType reads [label => value], the reverse of a reference list.
      *
      * @param list<RawgReference> $references
      *

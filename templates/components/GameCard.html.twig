@@ -1,13 +1,12 @@
-{# The cover is fetched from an admin-only route: the file lives outside public/
-   and app_play_image is tied to a round, not to a game. #}
+{# An admin-only route: the file lives outside public/, and app_play_image is
+   tied to a round rather than to a game. #}
 <article{{ attributes.defaults({class: 'game-card' ~ (this.game.playable ? '' : ' game-card--retired')}) }}>
     <div class="game-card__cover">
         {% if this.game.playable %}
             <img src="{{ path('app_admin_game_cover', {id: this.game.id}) }}"
                  alt="Jaquette de {{ this.game.title }}" loading="lazy">
         {% else %}
-            {# The label is a span of its own so the dense list can drop it and
-               keep the icon, which is enough to spot a retired game in a row. #}
+            {# A span of its own so the dense list can drop it and keep the icon. #}
             <p class="game-card__missing">
                 <span class="game-card__missing-icon" aria-hidden="true">🚫</span>
                 <span class="game-card__missing-label">
@@ -41,8 +40,6 @@
         <a class="btn btn--ghost btn--small" href="{{ path('app_admin_game_edit', {id: this.game.id}) }}">Éditer</a>
 
         {% if this.game.playable %}
-            {# data-turbo-confirm rather than an inline onclick: Turbo is already
-               loaded and asks the question itself, so no JS is written here. #}
             <form method="post" action="{{ path('app_admin_game_remove_cover', {id: this.game.id}) }}"
                   data-turbo-confirm="Retirer la jaquette de « {{ this.game.title }} » ? Il ne sera plus tiré au sort.">
                 <twig:CsrfField />
@@ -57,8 +54,7 @@
                 <button type="submit" class="btn btn--danger btn--small">Supprimer</button>
             </form>
         {% else %}
-            {# Deliberately not a disabled button: it would raise the question of
-               why. The reason is stated instead. #}
+            {# Not a disabled button, which would raise the question of why. #}
             <p class="game-card__locked" title="Supprimer ce jeu effacerait des manches déjà jouées.">Déjà joué</p>
         {% endif %}
     </footer>

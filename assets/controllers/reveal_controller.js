@@ -4,10 +4,9 @@ import { generateCsrfToken } from './csrf_protection_controller.js';
 /*
  * Display layer of a round: timer, tile reveal and answer submission.
  *
- * This controller decides nothing. The number of revealed tiles it draws is a
- * mirror of what the server recomputes from Round.startedAt, and every score it
- * shows comes straight out of a JSON response. Tampering with it changes the
- * picture, never the outcome.
+ * It decides nothing. The tiles it draws mirror what the server recomputes from
+ * Round.startedAt, and every score comes out of a JSON response. Tampering with
+ * it changes the picture, never the outcome.
  */
 export default class extends Controller {
     static targets = [
@@ -29,8 +28,8 @@ export default class extends Controller {
     };
 
     connect() {
-        // Anchored on the remaining time sent by the server rather than on a
-        // shared date: the browser clock may be off by minutes.
+        // Anchored on the remaining time the server sent, not on a shared date:
+        // the browser clock may be off by minutes.
         this.deadline = performance.now() + this.remainingValue * 1000;
         this.closed = false;
         this.pending = false;
@@ -41,8 +40,8 @@ export default class extends Controller {
     }
 
     disconnect() {
-        // Turbo keeps the previous page alive in its cache; without this the
-        // timers of every round played would pile up in the background.
+        // Turbo caches the previous page: without this the timers of every round
+        // played pile up in the background.
         window.clearInterval(this.ticker);
     }
 
@@ -53,7 +52,7 @@ export default class extends Controller {
         this.render(Math.min(this.tilesValue, Math.floor(elapsed / this.intervalValue)));
 
         if (remaining <= 0 && !this.closed) {
-            // The server is the one deciding it is a timeout and not a give-up.
+            // The server decides whether this is a timeout or a give-up.
             this.post(this.skipUrlValue);
         }
     }
@@ -76,15 +75,15 @@ export default class extends Controller {
 
     async post(url, answer = null) {
         // The timeout fires on every tick until the answer comes back, and an
-        // impatient player can hit Enter twice: one request at a time.
+        // impatient player hits Enter twice: one request at a time.
         if (this.closed || this.pending) {
             return;
         }
 
         this.pending = true;
 
-        // Rotates the stateless CSRF token and drops the matching cookie, exactly
-        // as Symfony does for a regular form submission.
+        // Rotates the stateless CSRF token and drops the matching cookie, as
+        // Symfony does for a regular form submission.
         generateCsrfToken(this.formTarget);
 
         const body = new FormData(this.formTarget);
@@ -104,8 +103,7 @@ export default class extends Controller {
         }
 
         if (409 === response.status) {
-            // The round was closed on the server side, typically by the timeout
-            // firing twice. Reloading lands on the right screen.
+            // Closed server side, typically by the timeout firing twice.
             window.location.reload();
 
             return;
@@ -166,8 +164,8 @@ export default class extends Controller {
         }
 
         // The server anchors the round on the next whole second, so the first
-        // reading can exceed the nominal duration by a fraction. That slack is
-        // real, it just has no business showing a 46 on a 45 second round.
+        // reading can exceed the duration by a fraction. Real slack, but it has no
+        // business showing a 46 on a 45 second round.
         const remaining = Math.min(
             this.durationValue,
             Math.max(0, (this.deadline - performance.now()) / 1000),
