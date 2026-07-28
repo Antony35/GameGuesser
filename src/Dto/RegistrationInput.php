@@ -50,6 +50,11 @@ final class RegistrationInput
      * drops it.
      */
     #[Assert\NotBlank(message: 'Choisis un mot de passe.')]
+    // Checked against haveibeenpwned, over a k-anonymity API: only the first
+    // five characters of the SHA-1 leave the server, never the password. Turned
+    // off in the test environment by config/packages/validator.yaml, which was
+    // already written for a constraint that did not exist yet.
+    #[Assert\NotCompromisedPassword(message: 'Ce mot de passe apparaît dans une fuite de données connue. Choisis-en un autre.')]
     #[Assert\Length(
         min: User::PASSWORD_MIN_LENGTH,
         // Symfony's hasher rejects anything past 4096 bytes outright, to keep a

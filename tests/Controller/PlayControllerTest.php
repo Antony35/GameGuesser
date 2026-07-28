@@ -142,6 +142,33 @@ final class PlayControllerTest extends DatabaseTestCase
         self::assertResponseRedirects('/play/'.$sessionId.'/round/1');
     }
 
+    /**
+     * The debt batch 4 introduced, now closed.
+     *
+     * A bad CSRF token raises an AuthenticationException, and the form_login
+     * entry point answered every one of those with a redirect to /login. The
+     * fetch() in reveal_controller.js followed it, got the login page with a
+     * 200, and died on response.json(). JsonAwareEntryPoint reads the Accept
+     * header the same fetch() already sends.
+     */
+    public function testAnAnswerSentWithABadTokenGetsJsonAndNotTheLoginPage(): void
+    {
+        $sessionId = $this->startSession();
+
+        $this->client->request(
+            'POST',
+            '/play/'.$sessionId.'/round/1/answer',
+            ['_csrf_token' => 'pas-un-jeton', 'answer' => 'celeste'],
+            [],
+            ['HTTP_ACCEPT' => 'application/json'],
+        );
+
+        $response = $this->client->getResponse();
+
+        self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+        self::assertJson((string) $response->getContent());
+    }
+
     /** The recap is only reachable once every round is closed. */
     public function testTheResultScreenSendsBackAnUnfinishedSession(): void
     {

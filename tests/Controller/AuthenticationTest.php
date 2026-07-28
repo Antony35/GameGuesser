@@ -159,6 +159,30 @@ final class AuthenticationTest extends DatabaseTestCase
         self::assertSelectorTextContains('.auth__error', 'Adresse e-mail ou mot de passe incorrect.');
     }
 
+    /**
+     * Brute force is the one attack a login form invites by design.
+     *
+     * Without this test the login_throttling key could be deleted from
+     * security.yaml and nothing would say so.
+     */
+    public function testTheLoginFormStopsAcceptingAttemptsAfterFive(): void
+    {
+        $this->createUser('joueur@example.test', 'Joueur');
+
+        // The sixth is the one that must be refused: max_attempts is five.
+        for ($attempt = 1; $attempt <= 6; ++$attempt) {
+            $crawler = $this->client->request('GET', '/login');
+            $this->client->submit($crawler->selectButton('Se connecter')->form([
+                'email' => 'joueur@example.test',
+                'password' => 'pas-le-bon',
+            ]));
+        }
+
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.auth__error', 'Trop de tentatives.');
+    }
+
     /** Unlike the game routes, a 401 is the right answer here: log in and come back. */
     public function testProfileIsUnreachableWithoutAnAccount(): void
     {

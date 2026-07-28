@@ -1,0 +1,24 @@
+{# The status the GameSessionVoter answers with. The wording says "someone
+   else's", not "you are not logged in": a visitor knocking on another player's
+   game is not missing a login. #}
+{% extends 'base.html.twig' %}
+
+{% block title %}Accès refusé — GameGuesser{% endblock %}
+
+{% block body %}
+    <section class="error-page">
+        <p class="error-page__code">403</p>
+        <h1 class="error-page__title">Cette page ne t'appartient pas</h1>
+        <p class="error-page__lead">
+            Une partie n'est visible que par celui qui la joue, et le panel d'administration
+            que par un administrateur.
+        </p>
+
+        <div class="error-page__actions">
+            <a class="btn btn--primary btn--large" href="{{ path('app_home') }}">Lancer ma propre partie</a>
+            {% if not app.user %}
+                <a class="btn btn--ghost" href="{{ path('app_login') }}">Se connecter</a>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{# No detail whatsoever: an exception message can name a table or a file path. #}
+{% extends 'base.html.twig' %}
+
+{% block title %}Erreur serveur — GameGuesser{% endblock %}
+
+{% block body %}
+    <section class="error-page">
+        <p class="error-page__code">500</p>
+        <h1 class="error-page__title">Le serveur a échoué</h1>
+        <p class="error-page__lead">
+            Ce n'est pas de ton fait. L'erreur est enregistrée, réessaie dans un moment.
+        </p>
+
+        <a class="btn btn--primary btn--large" href="{{ path('app_home') }}">Retour à l'accueil</a>
+    </section>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Page introuvable — GameGuesser{% endblock %}
+
+{% block body %}
+    <section class="error-page">
+        <p class="error-page__code">404</p>
+        <h1 class="error-page__title">Cette page n'existe pas</h1>
+        <p class="error-page__lead">
+            Le lien est peut-être périmé, ou la partie que tu cherchais a été purgée.
+        </p>
+
+        <div class="error-page__actions">
+            <a class="btn btn--primary btn--large" href="{{ path('app_home') }}">Retour à l'accueil</a>
+            <a class="btn btn--ghost" href="{{ path('app_leaderboard') }}">Voir le classement</a>
+        </div>
+    </section>
+{% endblock %}

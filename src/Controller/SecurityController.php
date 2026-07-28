@@ -9,6 +9,8 @@ use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
 
@@ -39,12 +41,29 @@ final class SecurityController extends AbstractController
         }
 
         return [
-            // Kept by the firewall so a failed attempt can be shown after the
-            // redirect. The message stays generic on purpose: telling the
-            // visitor which of the two was wrong tells them the other was right.
-            'error' => $authenticationUtils->getLastAuthenticationError(),
+            'error' => $this->errorMessage($authenticationUtils->getLastAuthenticationError()),
             'last_email' => $authenticationUtils->getLastUsername(),
         ];
+    }
+
+    /**
+     * What the visitor is told about a failed attempt.
+     *
+     * Generic on the credentials, on purpose: naming which of the two was wrong
+     * tells them the other was right. Throttling is the exception — "wait a
+     * minute" leaks nothing about whether the account exists, and without it a
+     * locked out player reads "wrong password" and keeps trying.
+     *
+     * Mapped here and not in the template: which exception deserves which
+     * sentence is a decision, and a template is not where decisions live.
+     */
+    private function errorMessage(?AuthenticationException $error): ?string
+    {
+        return match (true) {
+            null === $error => null,
+            $error instanceof TooManyLoginAttemptsAuthenticationException => 'Trop de tentatives. Réessaie dans une minute.',
+            default => 'Adresse e-mail ou mot de passe incorrect.',
+        };
     }
 
     /**

@@ -16,9 +16,7 @@
         <p class="auth__lead">Retrouve ton historique et ta place au classement.</p>
 
         {% if error %}
-            {# The message stays generic: saying which field was wrong would
-               confirm that the other one was right. #}
-            <p class="auth__error" role="alert">Adresse e-mail ou mot de passe incorrect.</p>
+            <p class="auth__error" role="alert">{{ error }}</p>
         {% endif %}
 
         <form method="post" action="{{ path('app_login') }}" class="auth__form">
