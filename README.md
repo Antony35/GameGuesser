@@ -188,8 +188,20 @@ Un jeu **sans image exploitable est inutilisable** par le jeu : ces jeux sont é
 - `score` (int, défaut 0)
 - `submittedAnswer` (string, nullable — historique)
 
-### `User` (généré par `make:user`)
-- `id`, `email` (unique), `password` (haché), `roles` (json), `nickname` (unique — affiché au classement)
+### `User`
+- `id`, `email` (unique — c'est l'identifiant de connexion), `password` (haché, nullable),
+  `roles` (json), `nickname` (unique, 3 à 30 caractères — affiché au classement)
+- Table **`app_user`** et non `user` : `user` est un mot réservé en PostgreSQL, et une table
+  entre guillemets obligerait à les répéter dans chaque requête écrite à la main.
+- `roles` ne stocke que les rôles **supplémentaires** : `ROLE_USER` est ajouté par
+  `getRoles()` et jamais persisté, donc aucune ligne ne peut exister sans rôle.
+
+> **Une partie a exactement un propriétaire.** `GameSession.user` et `GameSession.sessionId`
+> s'excluent : une partie créée alors que le joueur est connecté porte `user` et **pas**
+> `sessionId`, une partie d'invité l'inverse. L'invariant est tenu par le constructeur —
+> il est privé, et les deux seules portes d'entrée sont `GameSession::forUser()` et
+> `GameSession::forGuest()`. Le `GameSessionVoter` n'a plus qu'à lire celui qui est
+> renseigné.
 
 **Ressources exposées (contrainte du projet) :**
 1. **`Game`** — CRUD complet côté admin (lecture publique, création / édition / suppression réservées `ROLE_ADMIN`).
@@ -300,7 +312,7 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour beaucoup de valeur :
 
 - **Unitaires** (sans base) : `AnswerValidator` (accents, articles, sous-titres, chiffres romains, garde-fou numérique, seuils limites), `ScoreCalculator` (0 / 25 cases / bornes), `RevealCalculator` (grâce, plafond), `GameRules` (invariants refusés au démarrage), les transitions de `Round` et `GameSession`, et `GameSessionManager` sur `MockClock` (réponse juste, réponse fausse, hors délai, abandon vs timeout, manche déjà close, clôture au retour sur l'onglet).
-- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. À venir avec le lot 4 : accès refusé à `/admin/*` sans `ROLE_ADMIN`, inscription puis connexion.
+- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. Le lot 4 y ajoute les **deux branches du `GameSessionVoter`** (la partie d'un joueur connecté est en 403 pour un autre joueur, comme celle d'un invité l'est pour un autre invité), le parcours inscription → connexion automatique, le mot de passe qui n'atteint jamais la base en clair, `/profile` privé, et l'historique qui ignore les parties d'invité jouées depuis le même navigateur. À venir avec le lot 6 : accès refusé à `/admin/*` sans `ROLE_ADMIN`.
 
 Les tests fonctionnels ont besoin de la base de test et des identifiants du conteneur Docker. Ils se lancent donc **par la CLI Symfony**, comme les commandes console :
 
@@ -353,6 +365,11 @@ symfony php vendor/bin/phpunit
 - ✅ Barème **linéaire** : `max(0, 1000 - 40 × revealedTiles)`, pas de bonus séparé.
 - ✅ **Serveur autoritaire** : `Round.startedAt` en base, cases et score recalculés côté serveur, titre jamais envoyé avant la fin, image servie par un proxy à URL neutre.
 - ✅ **Parties d'invités persistées** (`utilisateur = null`, rattachées à la session), exclues du classement et de l'historique, purgeables par commande.
+- ✅ **Aucun rattachement rétroactif des parties d'invité au moment de la connexion.** Une partie jouée sans compte le reste : elle n'entre ni dans l'historique ni dans le classement, même si le joueur s'inscrit dans la minute. Rattacher ouvrirait la porte à jouer dix parties en invité pour ne garder que la meilleure au moment de créer le compte.
+- ✅ **On se connecte avec son adresse e-mail**, le pseudo ne sert qu'à l'affichage. Un provider Doctrine sur `email` suffit, là où « e-mail ou pseudo » demanderait un `UserLoaderInterface` et l'interdiction qu'un pseudo ressemble à l'e-mail d'un autre.
+- ✅ **`remember_me` en mode *signature-based*** : rien n'est stocké côté serveur, le cookie est signé avec le mot de passe haché — le changer invalide toutes les sessions persistantes d'un coup.
+- ✅ **Le formulaire d'inscription se lie à un DTO (`RegistrationInput`), pas à `User`.** Le mot de passe en clair ne touche jamais l'entité, donc il ne peut pas être persisté par accident ; et `User` garde un constructeur qui exige un e-mail et un pseudo, ce qu'un `data_class` interdirait (le composant Form instancie sans arguments).
+- ✅ **Le rôle admin ne s'obtient pas depuis le web** : `app:create-admin` le donne depuis un shell, à quelqu'un qui a déjà accès au serveur. Le mot de passe est demandé sur un prompt masqué pour ne pas atterrir dans l'historique.
 - ✅ **Ordre de révélation déterministe côté serveur**, dérivé de l'id de la manche : stable au rechargement, différent d'une manche à l'autre ([§2.1](#21-révélation-de-limage)).
 - ✅ **Essais illimités sans pénalité** : le temps est la seule monnaie du score.
 - ✅ **Écran intermédiaire entre deux manches** : le titre, la jaquette complète et le score s'affichent, le joueur passe à la suite par un bouton — c'est là qu'on apprend les jeux qu'on ne connaissait pas.
@@ -369,7 +386,8 @@ symfony php vendor/bin/phpunit
 - Ajouter ou non `symfony/ux-twig-component` (vs `{% include %}` partout) — [§9](#9-composants-twig--héritage).
 - Durée de rétention des parties d'invités avant purge (proposition : 7 jours).
 - Nombre de manches par partie : 5 (paramétrable via `services.yaml`) — à confirmer une fois le jeu jouable.
-- Un échec de jeton CSRF sur une route de jeu remonte en 401 (le pare-feu traduit « refusé » en « authentifie-toi » pour un anonyme) au lieu de 403 ; l'attribut `IsCsrfTokenValid` n'a pas d'option `statusCode`, contrairement à `IsGranted`. À traiter avec les pages d'erreur du lot 8.
+- Un échec de jeton CSRF sur une route de jeu remonte en « authentifie-toi » au lieu de 403, l'attribut `IsCsrfTokenValid` n'ayant pas d'option `statusCode` contrairement à `IsGranted`. **Le lot 4 a aggravé le symptôme** : ce qui donnait un 401 est devenu une **redirection 302 vers `/login`** maintenant qu'un `form_login` fournit un point d'entrée. `reveal_controller.js` suivrait la redirection, verrait un 200 et casserait sur `response.json()`. Le cas ne se produit pas en usage normal — le CSRF *stateless* valide d'abord par `Sec-Fetch-Site`/`Origin`, que tout `fetch()` same-origin envoie — mais la correction (un `AuthenticationEntryPoint` qui répond en JSON quand la requête en demande) reste à faire au lot 8 avec les pages d'erreur.
+- Les contrôles d'accès du jeu gardent `statusCode: 403` ; `/profile` ne le met pas, et c'est voulu : un visiteur qui arrive là **manque** vraiment d'une connexion, la redirection vers le formulaire est la bonne réponse.
 
 ## LINTER
 ### PHP CS 

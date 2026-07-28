@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Créer un compte — GameGuesser{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/auth.css') }}">
+{% endblock %}
+
+{% block body %}
+    <section class="auth">
+        <h1 class="auth__title">Créer un compte</h1>
+        <p class="auth__lead">Un pseudo, une adresse, et tes scores comptent.</p>
+
+        {# form_start / form_end rather than field by field: the FormType already
+           says which fields exist and in which order, repeating it here would
+           mean editing two files to add one. form_end also renders the hidden
+           CSRF field. #}
+        {{ form_start(form, {attr: {class: 'auth__form'}}) }}
+            {{ form_errors(form) }}
+            {{ form_rest(form) }}
+
+            <button type="submit" class="btn btn--primary btn--large">Créer mon compte</button>
+        {{ form_end(form) }}
+
+        <p class="auth__switch">
+            Déjà inscrit ? <a href="{{ path('app_login') }}">Se connecter</a>
+        </p>
+    </section>
+{% endblock %}

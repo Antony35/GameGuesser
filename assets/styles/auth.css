@@ -1,0 +1,199 @@
+/*
+ * Login, registration and player profile.
+ *
+ * Loaded by the templates that need it through the stylesheets block, like
+ * game.css: no page pays for CSS it does not use.
+ */
+
+/* Login and registration: one narrow card, centred. */
+
+.auth {
+    max-width: 26rem;
+    margin: 2rem auto;
+    padding: 2rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+}
+
+.auth__title {
+    font-size: 1.6rem;
+    margin-bottom: 0.25rem;
+}
+
+.auth__lead {
+    color: var(--color-text-muted);
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+}
+
+.auth__form {
+    display: grid;
+    gap: 1.1rem;
+}
+
+.auth__field label {
+    margin-bottom: 0.35rem;
+}
+
+.auth__error {
+    padding: 0.7rem 0.9rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius);
+    background: rgb(248 113 113 / 12%);
+    color: var(--color-danger);
+    font-size: 0.9rem;
+}
+
+.auth__checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-weight: 400;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.auth__checkbox input {
+    width: auto;
+    accent-color: var(--color-accent);
+}
+
+.auth__switch {
+    margin: 1.5rem 0 0;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+}
+
+/*
+ * Validation messages rendered by the Symfony form theme. The default markup is
+ * a <ul class="form-error-messages"> inside the row, so it is styled here rather
+ * than fought with a custom theme.
+ */
+
+.auth__form ul {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    color: var(--color-danger);
+    font-size: 0.85rem;
+}
+
+.auth__form .help-text {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+/* Profile and history */
+
+.profile__header {
+    margin-bottom: 2rem;
+}
+
+.profile__email {
+    color: var(--color-text-muted);
+    margin: 0;
+}
+
+.profile__empty {
+    padding: 1.5rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
+}
+
+.history {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+}
+
+.history__item {
+    display: grid;
+    /* Five columns on a wide screen, stacked below — see the query at the end. */
+    grid-template-columns: minmax(9rem, 1.2fr) 7rem 1fr 1fr 6rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+
+.history__date {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.history__status {
+    justify-self: start;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+}
+
+.history__status--finished {
+    border-color: var(--color-success);
+    color: var(--color-success);
+}
+
+.history__status--in_progress {
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+}
+
+.history__found {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+.history__score {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.history__max {
+    font-weight: 400;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+.history__action {
+    justify-self: end;
+    font-size: 0.9rem;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.pagination__state {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 700px) {
+    .history__item {
+        grid-template-columns: 1fr auto;
+    }
+
+    .history__action {
+        grid-column: 2;
+    }
+}

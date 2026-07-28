@@ -1,4 +1,4 @@
-{# Grows with each batch: leaderboard, login and admin links come later. #}
+{# Grows with each batch: leaderboard and admin links come later. #}
 <header class="site-header">
     <nav class="site-nav container" aria-label="Navigation principale">
         <a class="brand" href="{{ path('app_home') }}">
@@ -8,6 +8,23 @@
 
         <ul class="site-nav__links">
             <li><a href="{{ path('app_home') }}">Accueil</a></li>
+
+            {# app.user is null for a visitor. Reading it does not start a session:
+               the firewall is lazy, so an anonymous page stays cacheable. #}
+            {% if app.user %}
+                <li><a href="{{ path('app_profile') }}">{{ app.user.nickname }}</a></li>
+                <li>
+                    {# POST: a logout link would be triggered by any <img> on a
+                       third-party page, and Turbo prefetches links on hover. #}
+                    <form method="post" action="{{ path('app_logout') }}" class="site-nav__logout">
+                        <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('logout') }}">
+                        <button type="submit" class="site-nav__link-button">Déconnexion</button>
+                    </form>
+                </li>
+            {% else %}
+                <li><a href="{{ path('app_login') }}">Connexion</a></li>
+                <li><a class="btn btn--primary site-nav__cta" href="{{ path('app_register') }}">Créer un compte</a></li>
+            {% endif %}
         </ul>
     </nav>
 </header>

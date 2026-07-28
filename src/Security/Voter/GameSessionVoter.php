@@ -36,8 +36,18 @@ final class GameSessionVoter extends Voter
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {
-        // Batch 4 adds the user branch here:
-        // if (null !== $subject->user) { return $subject->user === $token->getUser(); }
+        // A session owned by a User is only ever reachable by that User: the two
+        // branches are exclusive, so a logged in player cannot reach it through
+        // the HTTP session it happened to be created under either.
+        if (null !== $subject->user) {
+            if ($subject->user === $token->getUser()) {
+                return true;
+            }
+
+            $vote?->addReason('This game session belongs to another player.');
+
+            return false;
+        }
 
         if ($this->ownsAsGuest($subject)) {
             return true;

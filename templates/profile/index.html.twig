@@ -1,0 +1,82 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mon profil — GameGuesser{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/auth.css') }}">
+{% endblock %}
+
+{% block body %}
+    <section class="profile">
+        <header class="profile__header">
+            <h1>{{ app.user.nickname }}</h1>
+            <p class="profile__email">{{ app.user.email }}</p>
+        </header>
+
+        <h2>Mes parties</h2>
+
+        {% if sessions|length == 0 %}
+            <p class="profile__empty">
+                Aucune partie pour l'instant.
+                <a href="{{ path('app_home') }}">Va en lancer une.</a>
+            </p>
+        {% else %}
+            {# The rounds were fetch-joined by the paginator, so currentScore()
+               and foundCount() walk an already loaded collection: no query fires
+               inside this loop. #}
+            <ul class="history">
+                {% for game_session in sessions %}
+                    <li class="history__item">
+                        <span class="history__date">
+                            {# |date and not format_datetime: the latter needs
+                               twig/intl-extra, a whole dependency for one line. #}
+                            <time datetime="{{ game_session.startedAt|date('c') }}">
+                                {{ game_session.startedAt|date('d/m/Y à H:i') }}
+                            </time>
+                        </span>
+
+                        <span class="history__status history__status--{{ game_session.status.value }}">
+                            {{ game_session.status.label }}
+                        </span>
+
+                        <span class="history__found">
+                            {{ game_session.foundCount }} / {{ rounds_total }} trouvés
+                        </span>
+
+                        {# currentScore() and not a ternary on totalScore: finish()
+                           freezes the very same sum into totalScore, so choosing
+                           between the two would be a rule living in a template.
+                           totalScore exists to be sorted on in SQL, for the
+                           leaderboard. #}
+                        <span class="history__score">
+                            {{ game_session.currentScore }}
+                            <span class="history__max">/ {{ max_score }}</span>
+                        </span>
+
+                        <span class="history__action">
+                            {% if game_session.status.isOver %}
+                                <a href="{{ path('app_play_result', {session: game_session.id}) }}">Récap</a>
+                            {% else %}
+                                <a href="{{ path('app_play_round', {session: game_session.id, number: game_session.currentRound.number}) }}">Reprendre</a>
+                            {% endif %}
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            {% if pages > 1 %}
+                <nav class="pagination" aria-label="Pages de l'historique">
+                    {% if page > 1 %}
+                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page - 1}) }}">Précédent</a>
+                    {% endif %}
+
+                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
+
+                    {% if page < pages %}
+                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page + 1}) }}">Suivant</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        {% endif %}
+    </section>
+{% endblock %}

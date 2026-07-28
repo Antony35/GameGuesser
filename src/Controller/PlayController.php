@@ -8,6 +8,7 @@ use App\Config\GameRules;
 use App\Dto\RoundOutcome;
 use App\Entity\GameSession;
 use App\Entity\Round;
+use App\Entity\User;
 use App\Exception\NotEnoughGamesException;
 use App\Exception\RoundAlreadyClosedException;
 use App\Security\Voter\GameSessionVoter;
@@ -23,6 +24,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -60,7 +62,7 @@ final class PlayController extends AbstractController
      */
     #[Route('', name: 'start', methods: ['POST'])]
     #[IsCsrfTokenValid('submit', tokenKey: '_csrf_token')]
-    public function start(Request $request): Response
+    public function start(Request $request, #[CurrentUser] ?User $user): Response
     {
         // The stateless CSRF setup never touches the session, so a guest may not
         // have one yet. Without an id there is no owner, and the voter would let
@@ -72,7 +74,7 @@ final class PlayController extends AbstractController
         }
 
         try {
-            $gameSession = $this->gameSessionManager->start($httpSession->getId());
+            $gameSession = $this->gameSessionManager->start($user, $httpSession->getId());
         } catch (NotEnoughGamesException $exception) {
             $this->addFlash('error', \sprintf(
                 'Le catalogue ne contient que %d jeu(x) jouable(s), il en faut %d. Lance « symfony console app:seed-games ».',

@@ -112,6 +112,6 @@ final class RoundTest extends TestCase
 
     private function session(): GameSession
     {
-        return new GameSession(new \DateTimeImmutable('2026-07-27 10:00:00'), 'guest-session');
+        return GameSession::forGuest(new \DateTimeImmutable('2026-07-27 10:00:00'), 'guest-session');
     }
 }

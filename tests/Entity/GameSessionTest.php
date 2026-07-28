@@ -104,7 +104,7 @@ final class GameSessionTest extends TestCase
 
     private function sessionWithRounds(int $count): GameSession
     {
-        $session = new GameSession($this->at('10:00:00'), self::OWNER);
+        $session = GameSession::forGuest($this->at('10:00:00'), self::OWNER);
 
         for ($number = 1; $number <= $count; ++$number) {
             new Round($session, new Game('Game '.$number, 'game-'.$number), $number);

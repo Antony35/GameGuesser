@@ -5,7 +5,11 @@ security:
 
     # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
-        users_in_memory: { memory: null }
+        # Players log in with their email; the nickname is display only.
+        app_user_provider:
+            entity:
+                class: App\Entity\User
+                property: email
 
     firewalls:
         dev:
@@ -13,19 +17,39 @@ security:
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
         main:
+            # lazy: the token is only loaded when something actually asks for the
+            # user. Anonymous pages — the home page, a guest round — keep working
+            # without a session being started.
             lazy: true
-            provider: users_in_memory
+            provider: app_user_provider
 
-            # Activate different ways to authenticate:
-            # https://symfony.com/doc/current/security.html#the-firewall
+            form_login:
+                login_path: app_login
+                check_path: app_login
+                # The form posts "email", not the default "_username": the field
+                # name has to say what the player is typing.
+                username_parameter: email
+                password_parameter: password
+                # Token id "authenticate", already declared stateless in
+                # config/packages/csrf.yaml.
+                enable_csrf: true
+                default_target_path: app_home
 
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
+            logout:
+                path: app_logout
 
-    # Note: Only the *first* matching rule is applied
-    access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 604800 # one week
+                # Signature based: nothing is stored server side, the cookie is
+                # signed with the properties below. Listing the password means a
+                # password change invalidates every remember-me cookie at once.
+                signature_properties: [password]
+
+    # No access_control rule: the game and profile routes carry #[IsGranted],
+    # which travels with the route instead of restating its URL here. Batch 6
+    # will add a ^/admin rule, where a single prefix does cover a whole section.
+    access_control: []
 
 when@test:
     security:

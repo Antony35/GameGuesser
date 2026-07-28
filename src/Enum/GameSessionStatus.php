@@ -25,4 +25,13 @@ enum GameSessionStatus: string
     {
         return self::InProgress !== $this;
     }
+
+    /** Displayed to the player, hence French, like every other user-facing string. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::InProgress => 'En cours',
+            self::Finished => 'Terminée',
+        };
+    }
 }

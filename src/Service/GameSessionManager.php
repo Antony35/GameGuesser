@@ -8,6 +8,7 @@ use App\Config\GameRules;
 use App\Dto\RoundOutcome;
 use App\Entity\GameSession;
 use App\Entity\Round;
+use App\Entity\User;
 use App\Exception\NotEnoughGamesException;
 use App\Exception\RoundAlreadyClosedException;
 use App\Repository\GameRepository;
@@ -43,11 +44,20 @@ final readonly class GameSessionManager
     /**
      * Draws the games and creates the session with all of its rounds at once.
      *
-     * @param string|null $ownerSessionId HTTP session id of a guest player
+     * The user is a parameter and not something this class goes and reads from a
+     * Security service: the caller has it, and keeping it in the signature is
+     * what lets the tests run without an HTTP context. Same reasoning as the
+     * clock.
+     *
+     * A logged in player wins over the HTTP session: their session carries no
+     * sessionId, so it keeps working once the cookie is gone.
+     *
+     * @param User|null $user           the player, null for a visitor with no account
+     * @param string    $guestSessionId HTTP session id, used only when $user is null
      *
      * @throws NotEnoughGamesException when the catalogue cannot fill a session
      */
-    public function start(?string $ownerSessionId): GameSession
+    public function start(?User $user, string $guestSessionId): GameSession
     {
         $games = $this->gameRepository->pickRandom($this->rules->roundsPerSession);
 
@@ -55,7 +65,9 @@ final readonly class GameSessionManager
             throw new NotEnoughGamesException(\count($games), $this->rules->roundsPerSession);
         }
 
-        $session = new GameSession($this->clock->now(), $ownerSessionId);
+        $session = null === $user
+            ? GameSession::forGuest($this->clock->now(), $guestSessionId)
+            : GameSession::forUser($this->clock->now(), $user);
 
         foreach ($games as $index => $game) {
             // Constructing the Round attaches it to the session; cascade: persist

@@ -56,7 +56,7 @@ final class GameSessionManagerTest extends TestCase
         $games = $this->games(5);
         $this->gameRepository->method('pickRandom')->willReturn($games);
 
-        $session = $this->manager()->start(self::OWNER);
+        $session = $this->manager()->start(null, self::OWNER);
 
         self::assertCount(5, $session->rounds);
         self::assertSame(self::OWNER, $session->sessionId);
@@ -78,7 +78,7 @@ final class GameSessionManagerTest extends TestCase
         $this->gameRepository->method('pickRandom')->willReturn($this->games(3));
 
         try {
-            $this->manager()->start(self::OWNER);
+            $this->manager()->start(null, self::OWNER);
             self::fail('A session cannot start without enough games.');
         } catch (NotEnoughGamesException $exception) {
             self::assertSame(3, $exception->available);
@@ -260,7 +260,7 @@ final class GameSessionManagerTest extends TestCase
 
     private function round(int $rounds = 5): Round
     {
-        $session = new GameSession($this->clock->now(), self::OWNER);
+        $session = GameSession::forGuest($this->clock->now(), self::OWNER);
 
         foreach ($this->games($rounds) as $index => $game) {
             new Round($session, $game, $index + 1);

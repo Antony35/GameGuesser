@@ -18,6 +18,11 @@ use Doctrine\ORM\Mapping as ORM;
  * computed server side. It is tied to the HTTP session id, which is all the
  * GameSessionVoter needs to keep it private.
  *
+ * A session has exactly one owner: a User or an HTTP session id, never both and
+ * never neither. The constructor is private and the two named constructors are
+ * the only way in, which makes the invariant impossible to break — the voter
+ * then only has to read whichever one is set.
+ *
  * The state carrying properties are private(set): they only change through the
  * transition methods below, so a score can never be written without the status
  * and the timestamp that go with it.
@@ -60,17 +65,34 @@ final class GameSession
      * the instant. That is what lets a test state when a session started rather
      * than observe it.
      */
-    public function __construct(
+    private function __construct(
         \DateTimeImmutable $startedAt,
-        /**
-         * Owner of a guest session. Batch 4 adds the nullable User relation next
-         * to it; the voter already knows about both.
-         */
+        /** Owner of a session played while logged in. */
+        #[ORM\ManyToOne]
+        public private(set) ?User $user,
+        /** Owner of a guest session: the id of their HTTP session. */
         #[ORM\Column(length: 128, nullable: true)]
-        public private(set) ?string $sessionId = null,
+        public private(set) ?string $sessionId,
     ) {
         $this->rounds = new ArrayCollection();
         $this->startedAt = $startedAt;
+    }
+
+    /** Session of a logged in player: it counts for the history and the leaderboard. */
+    public static function forUser(\DateTimeImmutable $startedAt, User $user): self
+    {
+        return new self($startedAt, $user, null);
+    }
+
+    /**
+     * Session of a visitor without an account.
+     *
+     * Persisted all the same — the score has to be computed server side — but
+     * excluded from the leaderboard, and purged after a while.
+     */
+    public static function forGuest(\DateTimeImmutable $startedAt, string $sessionId): self
+    {
+        return new self($startedAt, null, $sessionId);
     }
 
     public function addRound(Round $round): void
