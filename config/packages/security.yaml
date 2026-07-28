@@ -46,10 +46,13 @@ security:
                 # password change invalidates every remember-me cookie at once.
                 signature_properties: [password]
 
-    # No access_control rule: the game and profile routes carry #[IsGranted],
-    # which travels with the route instead of restating its URL here. Batch 6
-    # will add a ^/admin rule, where a single prefix does cover a whole section.
-    access_control: []
+    # The one rule of the project, and the only place a URL prefix beats a
+    # per-route attribute: the whole admin section sits behind the same role.
+    # Written here, the /admin/import of batch 7 is protected the day its route
+    # exists rather than the day someone remembers to add an attribute to it.
+    # Every other check stays an #[IsGranted] next to its route.
+    access_control:
+        - { path: ^/admin, roles: ROLE_ADMIN }
 
 when@test:
     security:

@@ -14,6 +14,13 @@
             {# app.user is null for a visitor. Reading it does not start a session:
                the firewall is lazy, so an anonymous page stays cacheable. #}
             {% if app.user %}
+                {# is_granted and not app.user.isAdmin: the check goes through the
+                   security layer, so a role inherited from a hierarchy would
+                   count too, and the link cannot disagree with the ^/admin rule
+                   that guards the section. #}
+                {% if is_granted('ROLE_ADMIN') %}
+                    <li><a href="{{ path('app_admin_dashboard') }}">Admin</a></li>
+                {% endif %}
                 <li><a href="{{ path('app_profile') }}">{{ app.user.nickname }}</a></li>
                 <li>
                     {# POST: a logout link would be triggered by any <img> on a

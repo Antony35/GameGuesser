@@ -8,11 +8,18 @@ use App\Repository\GameRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_game_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_game_rawg_id', columns: ['rawg_id'])]
+// On the slug and not on the title: the slug is what the unique index protects,
+// and two titles differing only by their punctuation collapse onto the same one.
+// Without this constraint the admin form would answer a duplicate with a 500
+// from PostgreSQL instead of a message under the field. GameFormType maps the
+// violation back to the title, the only field the admin actually types.
+#[UniqueEntity(fields: ['slug'], message: 'Un jeu portant ce titre existe déjà.')]
 final class Game
 {
     #[ORM\Id]
@@ -62,6 +69,15 @@ final class Game
         $this->platforms = new ArrayCollection();
     }
 
+    /**
+     * The adder/remover pairs are what let the admin form write the two
+     * collections without a setter.
+     *
+     * PropertyAccess refuses to assign a `private(set)` property, and rightly
+     * so. Given a collection and a matching add/remove pair, it stops looking
+     * for a setter and applies the difference through these instead — which is
+     * also the only way Doctrine sees an addition and a removal as such.
+     */
     public function addGenre(Genre $genre): void
     {
         if (!$this->genres->contains($genre)) {
@@ -69,11 +85,21 @@ final class Game
         }
     }
 
+    public function removeGenre(Genre $genre): void
+    {
+        $this->genres->removeElement($genre);
+    }
+
     public function addPlatform(Platform $platform): void
     {
         if (!$this->platforms->contains($platform)) {
             $this->platforms->add($platform);
         }
+    }
+
+    public function removePlatform(Platform $platform): void
+    {
+        $this->platforms->removeElement($platform);
     }
 
     /**

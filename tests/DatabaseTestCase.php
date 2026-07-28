@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Entity\Game;
+use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * Base class of every functional test that writes to the database.
@@ -26,6 +28,9 @@ abstract class DatabaseTestCase extends WebTestCase
      * @var list<string>
      */
     protected const array TITLES = ['Hades', 'Celeste', 'Stardew Valley', 'Hollow Knight', 'Disco Elysium'];
+
+    /** The password every account created by createUser() is given. */
+    protected const string PASSWORD = 'un-mot-de-passe';
 
     protected KernelBrowser $client;
     protected EntityManagerInterface $entityManager;
@@ -81,6 +86,31 @@ abstract class DatabaseTestCase extends WebTestCase
         $this->entityManager->flush();
 
         return $games;
+    }
+
+    /**
+     * An account, hashed password included.
+     *
+     * Hashed and not written straight into the column: the login tests submit
+     * the real form, so the value has to be what the hasher would produce. The
+     * test environment lowers the cost of the algorithm, which is what keeps
+     * this affordable.
+     */
+    protected function createUser(string $email, string $nickname, bool $admin = false): User
+    {
+        $user = new User($email, $nickname);
+        $user->changePassword(
+            self::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($user, self::PASSWORD),
+        );
+
+        if ($admin) {
+            $user->promoteToAdmin();
+        }
+
+        $this->entityManager->persist($user);
+        $this->entityManager->flush();
+
+        return $user;
     }
 
     /**

@@ -1,0 +1,126 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block admin_title %}Catalogue{% endblock %}
+
+{% block admin_body %}
+    {# Carried through the pagination links so a filtered list stays filtered
+       from one page to the next. A null value is dropped by the URL generator,
+       so no empty ?genre= ends up in the address bar. #}
+    {% set filters = {
+        q: search,
+        genre: selected_genre ? selected_genre.id : null,
+        platform: selected_platform ? selected_platform.id : null,
+    } %}
+
+    <div class="admin__toolbar">
+        {# method="get": filtering reads, it does not write. The browser builds
+           the query string itself, no CSRF token is involved, and the resulting
+           URL can be bookmarked.
+
+           The Stimulus controller submits it on its own, a moment after the last
+           keystroke. It filters nothing itself: a browser-side filter would only
+           reach the games of the current page. #}
+        <form method="get" action="{{ path('app_admin_game_index') }}" class="filters"
+              data-controller="catalog-filter">
+            <p class="filters__field">
+                <label for="filter-q">Titre</label>
+                <input type="search" id="filter-q" name="q" value="{{ search }}" placeholder="Rechercher…"
+                       autocomplete="off"
+                       data-catalog-filter-target="search"
+                       data-action="input->catalog-filter#search">
+            </p>
+
+            <p class="filters__field">
+                <label for="filter-genre">Genre</label>
+                <select id="filter-genre" name="genre" data-action="change->catalog-filter#change">
+                    <option value="">Tous</option>
+                    {% for genre in genres %}
+                        <option value="{{ genre.id }}" {{ selected_genre and selected_genre.id == genre.id ? 'selected' : '' }}>
+                            {{ genre.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </p>
+
+            <p class="filters__field">
+                <label for="filter-platform">Plateforme</label>
+                <select id="filter-platform" name="platform" data-action="change->catalog-filter#change">
+                    <option value="">Toutes</option>
+                    {% for platform in platforms %}
+                        <option value="{{ platform.id }}" {{ selected_platform and selected_platform.id == platform.id ? 'selected' : '' }}>
+                            {{ platform.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </p>
+
+            <p class="filters__actions">
+                {# Kept, and not hidden when the controller is running: without
+                   JavaScript this button is the only way to filter, and it costs
+                   nothing to leave it there. #}
+                <button type="submit" class="btn">Filtrer</button>
+                {% if search or selected_genre or selected_platform %}
+                    <a class="btn btn--ghost" href="{{ path('app_admin_game_index') }}">Réinitialiser</a>
+                {% endif %}
+            </p>
+        </form>
+
+        <a class="btn btn--primary" href="{{ path('app_admin_game_new') }}">Ajouter un jeu</a>
+    </div>
+
+    {% if games is empty %}
+        <p class="admin__empty">
+            Aucun jeu ne correspond.
+            {% if search or selected_genre or selected_platform %}
+                <a href="{{ path('app_admin_game_index') }}">Voir tout le catalogue.</a>
+            {% else %}
+                <a href="{{ path('app_admin_import') }}">Importe-en depuis RAWG</a> ou ajoute-en un à la main.
+            {% endif %}
+        </p>
+    {% else %}
+        {# The view mode is a class on the grid and nothing else: GameCard renders
+           the same markup either way, so the switch never involves the server. #}
+        <div data-controller="view-mode">
+            <div class="admin__results">
+                <p class="admin__count">{{ total }} jeu{{ total > 1 ? 'x' : '' }}</p>
+
+                <div class="view-switch" role="group" aria-label="Mode d'affichage">
+                    <button type="button" class="view-switch__button"
+                            data-view-mode-target="button"
+                            data-view-mode-mode-param="grid"
+                            data-action="view-mode#show">
+                        <span aria-hidden="true">▦</span> Grille
+                    </button>
+                    <button type="button" class="view-switch__button"
+                            data-view-mode-target="button"
+                            data-view-mode-mode-param="list"
+                            data-action="view-mode#show">
+                        <span aria-hidden="true">☰</span> Liste
+                    </button>
+                </div>
+            </div>
+
+            <div class="game-grid" data-view-mode-target="grid">
+                {% for game in games %}
+                    {# The count comes from the page-wide query, so the card never
+                       goes looking for it itself. #}
+                    <twig:GameCard :game="game" :playCount="round_counts[game.id]" />
+                {% endfor %}
+            </div>
+
+            {% if pages > 1 %}
+                <nav class="pagination" aria-label="Pages du catalogue">
+                    {% if page > 1 %}
+                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page - 1})) }}">Précédent</a>
+                    {% endif %}
+
+                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
+
+                    {% if page < pages %}
+                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page + 1})) }}">Suivant</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </div>
+    {% endif %}
+{% endblock %}

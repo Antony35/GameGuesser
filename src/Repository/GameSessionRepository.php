@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Dto\LeaderboardEntry;
+use App\Dto\SessionStatistics;
 use App\Entity\GameSession;
 use App\Entity\User;
 use App\Enum\GameSessionStatus;
@@ -67,6 +68,35 @@ class GameSessionRepository extends ServiceEntityRepository
             ->setMaxResults($perPage);
 
         return new Paginator($query, fetchJoinCollection: true);
+    }
+
+    /**
+     * Aggregates over the finished sessions, for the admin dashboard.
+     *
+     * COUNT(DISTINCT IDENTITY(s.user)) skips the null user ids on its own, so
+     * guests drop out of the player count without a condition saying so — while
+     * still being counted in the sessions, which they did play.
+     *
+     * COALESCE because an empty table makes AVG and MAX return null, and the DTO
+     * takes an int and a float.
+     */
+    public function statistics(): SessionStatistics
+    {
+        /** @var array{sessions: int|string, players: int|string, averageScore: string|float, bestScore: int|string} $row */
+        $row = $this->createQueryBuilder('s')
+            ->select('COUNT(s.id) AS sessions', 'COUNT(DISTINCT IDENTITY(s.user)) AS players')
+            ->addSelect('COALESCE(AVG(s.totalScore), 0) AS averageScore', 'COALESCE(MAX(s.totalScore), 0) AS bestScore')
+            ->andWhere('s.status = :status')
+            ->setParameter('status', GameSessionStatus::Finished)
+            ->getQuery()
+            ->getSingleResult();
+
+        return new SessionStatistics(
+            (int) $row['sessions'],
+            (int) $row['players'],
+            (float) $row['averageScore'],
+            (int) $row['bestScore'],
+        );
     }
 
     /**

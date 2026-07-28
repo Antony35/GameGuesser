@@ -1,0 +1,43 @@
+{# Two-level inheritance, as the spec requires: this layout extends the site
+   layout instead of copying its nav and footer, and every admin page extends
+   this one. What it adds is the section chrome — the sub-navigation and the
+   stylesheet — so no admin page has to remember either. #}
+{% extends 'base.html.twig' %}
+
+{% set current_route = app.request.attributes.get('_route') %}
+
+{% block title %}{% block admin_title %}Administration{% endblock %} — GameGuesser{% endblock %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/admin.css') }}">
+{% endblock %}
+
+{% block body %}
+    <div class="admin">
+        <header class="admin__header">
+            <div>
+                <p class="admin__eyebrow">Administration</p>
+                <h1 class="admin__title">{{ block('admin_title') }}</h1>
+            </div>
+
+            <nav class="admin__nav" aria-label="Navigation de l'administration">
+                <a href="{{ path('app_admin_dashboard') }}"
+                   class="admin__tab{{ current_route == 'app_admin_dashboard' ? ' is-current' : '' }}">
+                    Tableau de bord
+                </a>
+                {# starts with: the four routes of the CRUD share the prefix, and
+                   the tab has to stay lit on the edit form too. #}
+                <a href="{{ path('app_admin_game_index') }}"
+                   class="admin__tab{{ current_route starts with 'app_admin_game_' ? ' is-current' : '' }}">
+                    Catalogue
+                </a>
+                <a href="{{ path('app_admin_import') }}"
+                   class="admin__tab{{ current_route == 'app_admin_import' ? ' is-current' : '' }}">
+                    Import RAWG
+                </a>
+            </nav>
+        </header>
+
+        {% block admin_body %}{% endblock %}
+    </div>
+{% endblock %}

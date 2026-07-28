@@ -171,19 +171,6 @@
     font-size: 0.9rem;
 }
 
-.pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    margin-top: 1.5rem;
-}
-
-.pagination__state {
-    color: var(--color-text-muted);
-    font-size: 0.9rem;
-}
-
 @media (max-width: 700px) {
     .history__item {
         grid-template-columns: 1fr auto;

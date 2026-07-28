@@ -120,6 +120,21 @@ a:hover { color: var(--color-text); }
     background: transparent;
 }
 
+.btn--small {
+    padding: 0.4rem 0.75rem;
+    font-size: 0.85rem;
+}
+
+/* Destructive actions only, so the colour keeps meaning something. */
+.btn--danger {
+    border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+    color: var(--color-danger);
+}
+
+.btn--danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+}
+
 /* Form controls */
 
 label {
@@ -134,6 +149,8 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 input[type="number"],
+input[type="search"],
+input[type="file"],
 select,
 textarea {
     width: 100%;
@@ -151,6 +168,19 @@ select:focus,
 textarea:focus {
     border-color: var(--color-accent);
     outline: none;
+}
+
+/* The file picker button, which browsers style on their own otherwise. */
+input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface-raised);
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
 }
 
 /* Utilities */

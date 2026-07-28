@@ -137,17 +137,6 @@ final class LeaderboardControllerTest extends DatabaseTestCase
         self::assertResponseIsSuccessful();
     }
 
-    private function createUser(string $email, string $nickname): User
-    {
-        $user = new User($email, $nickname);
-        $user->changePassword('irrelevant-hash');
-
-        $this->entityManager->persist($user);
-        $this->entityManager->flush();
-
-        return $user;
-    }
-
     /** A finished session of a registered player, worth exactly $score. */
     private function finishedSession(User $user, int $score): void
     {

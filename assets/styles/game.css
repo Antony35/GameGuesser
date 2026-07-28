@@ -116,9 +116,11 @@ body:has(.round) .site-main {
     color: var(--color-accent-bright);
 }
 
-/* Cover and reveal grid */
+/* Cover — the stage the RevealGrid component is laid over. */
 
 .cover {
+    /* Positioned on purpose: the overlay of the component is absolute, and this
+       is the box it anchors to. */
     position: relative;
     /* Height first, width derived: the grid column is sized from the same value. */
     height: var(--stage-height);
@@ -137,29 +139,7 @@ body:has(.round) .site-main {
     object-fit: cover;
 }
 
-.cover__grid {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    /* 5x5 comes from %app.round.tiles%; the two values move together. */
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: repeat(5, 1fr);
-}
-
-.tile {
-    background: var(--color-surface-raised);
-    border: 1px solid rgb(0 0 0 / 25%);
-    transition: opacity 400ms ease, transform 400ms ease;
-}
-
-.tile--revealed {
-    opacity: 0;
-    transform: scale(1.15);
-    pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .tile,
     .timer__bar {
         transition: none;
     }

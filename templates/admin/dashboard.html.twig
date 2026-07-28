@@ -1,0 +1,58 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block admin_title %}Tableau de bord{% endblock %}
+
+{% block admin_body %}
+    <section class="stats">
+        <h2 class="stats__heading">Catalogue</h2>
+        <div class="stats__grid">
+            <article class="stat">
+                <p class="stat__value">{{ catalogue.total }}</p>
+                <p class="stat__label">jeux en base</p>
+            </article>
+            <article class="stat">
+                <p class="stat__value">{{ catalogue.playable }}</p>
+                <p class="stat__label">jouables (avec jaquette)</p>
+            </article>
+            <article class="stat{{ catalogue.withoutCover > 0 ? ' stat--warning' : '' }}">
+                <p class="stat__value">{{ catalogue.withoutCover }}</p>
+                <p class="stat__label">sans jaquette, hors tirage</p>
+            </article>
+        </div>
+
+        {% if catalogue.withoutCover > 0 %}
+            <p class="stats__note">
+                Un jeu sans jaquette n'est jamais tiré au sort.
+                <a href="{{ path('app_admin_game_index') }}">Voir le catalogue</a>
+            </p>
+        {% endif %}
+    </section>
+
+    <section class="stats">
+        <h2 class="stats__heading">Parties terminées</h2>
+        <div class="stats__grid">
+            <article class="stat">
+                <p class="stat__value">{{ sessions.finishedSessions }}</p>
+                <p class="stat__label">parties terminées</p>
+            </article>
+            <article class="stat">
+                <p class="stat__value">{{ sessions.players }}</p>
+                <p class="stat__label">joueurs inscrits qui en ont terminé une</p>
+            </article>
+            <article class="stat">
+                {# Rounded here because it is a display choice; the average itself
+                   is computed by the database, not by summing in PHP. #}
+                <p class="stat__value">{{ sessions.averageScore|round }}</p>
+                <p class="stat__label">score moyen</p>
+            </article>
+            <article class="stat">
+                <p class="stat__value"><twig:ScoreBadge :score="sessions.bestScore" /></p>
+                <p class="stat__label">meilleure partie</p>
+            </article>
+        </div>
+
+        <p class="stats__note">
+            Les parties encore en cours sont exclues : leur score n'est figé qu'à la dernière manche.
+        </p>
+    </section>
+{% endblock %}

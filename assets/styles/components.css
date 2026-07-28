@@ -1,10 +1,16 @@
 /*
- * Twig Components, styled once for every page that renders them.
+ * Shared pieces, styled once for every page that renders them: Twig Components,
+ * and markup patterns reused across pages.
  *
  * This sheet is imported by app.css and not by a page sheet: ScoreBadge appears
  * on the recap (game.css), the profile (auth.css) and the leaderboard
  * (leaderboard.css). A shared component cannot depend on which page sheet is
  * loaded, so its styles travel with the component, not with the page.
+ *
+ * The same rule caught .pagination the hard way. It lived in auth.css, written
+ * for /profile; the admin catalogue reused the markup and got no style at all,
+ * because that page loads admin.css. As soon as a second page renders something,
+ * its styles belong here.
  */
 
 .score-badge {
@@ -44,4 +50,244 @@
 .score-badge--large {
     padding: 0.3rem 1.2rem;
     font-size: clamp(1.9rem, 4vw, 2.9rem);
+}
+
+/* RevealGrid — the 5x5 overlay hiding the cover, one <span class="tile"> per cell.
+ *
+ * Absolutely positioned, so the component expects to sit inside a positioned
+ * container: .cover, which belongs to the round screen and stays in game.css.
+ * That container is the page's business, the overlay is the component's.
+ *
+ * The class keeps the cover__ prefix of that block rather than being renamed:
+ * reveal_controller.js writes "tile--revealed" as a literal, and a functional
+ * test filters on ".cover__grid .tile". Renaming would touch three files to
+ * change nothing a user can see. */
+
+.cover__grid {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    /* 5x5 comes from %app.round.tiles%; the two values move together. */
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+}
+
+.tile {
+    background: var(--color-surface-raised);
+    border: 1px solid rgb(0 0 0 / 25%);
+    transition: opacity 400ms ease, transform 400ms ease;
+}
+
+.tile--revealed {
+    opacity: 0;
+    transform: scale(1.15);
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tile {
+        transition: none;
+    }
+}
+
+/* Pagination — the profile history and the admin catalogue render the same nav. */
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.pagination__state {
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+}
+
+/* GameCard — the admin catalogue is its only caller today, but the same reason
+   keeps its styles here: the day a second page renders it, nothing has to move. */
+
+.game-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    overflow: hidden;
+}
+
+/* A game without a cover is out of the draw: the card says so at a glance. */
+.game-card--retired {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+}
+
+.game-card__cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Steam library art, the format the seeded catalogue uses. */
+    aspect-ratio: 2 / 3;
+    background: var(--color-bg);
+}
+
+.game-card__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.game-card__missing {
+    margin: 0;
+    padding: 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.game-card__missing small {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.75rem;
+}
+
+/*
+ * Dense list mode.
+ *
+ * Everything below is driven by one class the view-mode controller toggles on
+ * the container. The component is untouched: a card that has to know how it is
+ * being laid out is not a component any more.
+ */
+
+/* Both classes on purpose: .game-grid is declared in admin.css, which is loaded
+   after this sheet. At equal specificity the later rule wins, so the layout of
+   the mode has to weigh more than the layout it replaces. */
+.game-grid.game-grid--list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.game-grid--list .game-card {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+}
+
+.game-grid--list .game-card__cover {
+    flex: 0 0 auto;
+    width: 2rem;
+    aspect-ratio: 2 / 3;
+    border-radius: calc(var(--radius) / 2);
+    overflow: hidden;
+}
+
+.game-grid--list .game-card__missing {
+    padding: 0;
+}
+
+/* The icon is all that is left of the placeholder in a row, so it keeps a
+   readable size of its own instead of shrinking with the label. */
+.game-grid--list .game-card__missing-icon {
+    font-size: 1rem;
+}
+
+.game-grid--list .game-card__missing-label {
+    display: none;
+}
+
+.game-grid--list .game-card__body {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0;
+}
+
+.game-grid--list .game-card__title {
+    /* Never wraps: one row per game is the whole point of the mode. */
+    flex: 0 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.game-grid--list .game-card__meta {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.game-grid--list .game-card__tags {
+    flex: 1;
+    margin: 0;
+    overflow: hidden;
+    flex-wrap: nowrap;
+}
+
+.game-grid--list .game-card__actions {
+    padding: 0;
+    border-top: 0;
+}
+
+.game-card__body {
+    flex: 1;
+    padding: 0.9rem;
+}
+
+.game-card__title {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.game-card__meta {
+    margin: 0.25rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.game-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0.7rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tag {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+}
+
+.tag--genre {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    color: var(--color-accent-bright);
+}
+
+/* Platforms stay quieter than genres: on a card the genre is what identifies
+   the game, the platform is only where it runs. */
+.tag--platform {
+    border-style: dashed;
+}
+
+.game-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.75rem 0.9rem;
+    border-top: 1px solid var(--color-border);
+}
+
+.game-card__locked {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    cursor: help;
 }

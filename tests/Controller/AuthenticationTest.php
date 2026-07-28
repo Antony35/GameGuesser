@@ -11,7 +11,6 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * What batch 4 has to prove: an account can be created and used, /profile is
@@ -30,8 +29,6 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 #[CoversClass(\App\Security\Voter\GameSessionVoter::class)]
 final class AuthenticationTest extends DatabaseTestCase
 {
-    private const string PASSWORD = 'un-mot-de-passe';
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -205,18 +202,5 @@ final class AuthenticationTest extends DatabaseTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(1, $crawler->filter('.history__item'), 'The guest session leaked into the history.');
-    }
-
-    private function createUser(string $email, string $nickname): User
-    {
-        $user = new User($email, $nickname);
-        $user->changePassword(
-            self::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($user, self::PASSWORD),
-        );
-
-        $this->entityManager->persist($user);
-        $this->entityManager->flush();
-
-        return $user;
     }
 }

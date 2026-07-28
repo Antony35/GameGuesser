@@ -1,0 +1,43 @@
+{% extends 'admin/base.html.twig' %}
+
+{# One template for both actions: the two forms differ by their title and their
+   submit label, not by their fields. A second file would be a copy waiting to
+   drift. #}
+{% block admin_title %}{{ game ? 'Éditer « ' ~ game.title ~ ' »' : 'Ajouter un jeu' }}{% endblock %}
+
+{% block admin_body %}
+    <div class="admin-form">
+        {# form_start writes enctype="multipart/form-data" on its own, because
+           the form holds a FileType. Forgetting it by hand is the classic reason
+           an upload arrives empty. #}
+        {{ form_start(form) }}
+            {{ form_row(form.title) }}
+            {{ form_row(form.releaseYear) }}
+
+            <div class="admin-form__columns">
+                {{ form_row(form.genres) }}
+                {{ form_row(form.platforms) }}
+            </div>
+
+            {% if game and game.playable %}
+                <figure class="admin-form__cover">
+                    <img src="{{ path('app_admin_game_cover', {id: game.id}) }}" alt="Jaquette actuelle de {{ game.title }}">
+                    <figcaption>
+                        Jaquette actuelle. Envoyer un fichier la remplace ; laisser le champ vide la conserve.
+                    </figcaption>
+                </figure>
+            {% elseif game %}
+                <p class="admin-form__notice">
+                    Ce jeu n'a pas de jaquette : il n'est jamais tiré au sort tant qu'il n'en a pas.
+                </p>
+            {% endif %}
+
+            {{ form_row(form.cover) }}
+
+            <p class="admin-form__actions">
+                <button type="submit" class="btn btn--primary">{{ game ? 'Enregistrer' : 'Ajouter le jeu' }}</button>
+                <a class="btn btn--ghost" href="{{ path('app_admin_game_index') }}">Annuler</a>
+            </p>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

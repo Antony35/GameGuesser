@@ -1,0 +1,268 @@
+/*
+ * Admin panel: dashboard, catalogue and game form.
+ *
+ * Loaded by templates/admin/base.html.twig, so every admin page gets it without
+ * asking. The GameCard styles are not here but in components.css: a component
+ * must not depend on which page stylesheet happens to be loaded.
+ */
+
+.admin {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.admin__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.admin__eyebrow {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.admin__title {
+    margin: 0.2rem 0 0;
+    font-size: 1.75rem;
+}
+
+.admin__nav {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.admin__tab {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.admin__tab:hover {
+    color: var(--color-text);
+}
+
+.admin__tab.is-current {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    color: var(--color-text);
+}
+
+.admin__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.admin__count,
+.admin__empty {
+    margin: 0;
+    color: var(--color-text-muted);
+}
+
+.admin__results {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+/* Grid / list toggle. Two buttons welded into one control. */
+.view-switch {
+    display: flex;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.view-switch__button {
+    padding: 0.35rem 0.8rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.view-switch__button + .view-switch__button {
+    border-left: 1px solid var(--color-border);
+}
+
+.view-switch__button.is-current {
+    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+    color: var(--color-text);
+}
+
+/* Filters */
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.filters__field {
+    margin: 0;
+    min-width: 10rem;
+}
+
+.filters__actions {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+}
+
+/* Statistics */
+
+.stats {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.stats__heading {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.stats__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1rem;
+}
+
+.stat {
+    padding: 1.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.stat--warning {
+    border-color: color-mix(in srgb, var(--color-warning) 45%, transparent);
+}
+
+.stat__value {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.stat__label {
+    margin: 0.35rem 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.stats__note {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* Catalogue grid */
+
+.game-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1.25rem;
+}
+
+/* Game form */
+
+.admin-form {
+    max-width: 42rem;
+    padding: 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.admin-form__columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+}
+
+/* The checkbox lists of the two EntityType fields. */
+.admin-form__columns .form-check,
+.admin-form__columns > div > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.admin-form__columns label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 400;
+    color: var(--color-text);
+}
+
+.admin-form__cover {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1.25rem 0;
+}
+
+.admin-form__cover img {
+    width: 6rem;
+    border-radius: var(--radius);
+}
+
+.admin-form__cover figcaption,
+.admin-form__notice {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+/* The import page states what RAWG is about to do before the admin commits to
+   it, so its notices carry more text than the game form's. */
+.admin-form__notice {
+    line-height: 1.6;
+    margin: 0 0 1.25rem;
+}
+
+.admin-form__notice--warning {
+    border-left: 3px solid var(--color-danger);
+    padding-left: 0.75rem;
+    color: var(--color-danger);
+}
+
+.admin-form__actions {
+    display: flex;
+    gap: 0.75rem;
+    margin: 1.5rem 0 0;
+}
+
+/* Validation messages rendered by form_row. */
+.admin-form ul {
+    margin: 0.35rem 0 0;
+    padding-left: 1.1rem;
+    color: var(--color-danger);
+    font-size: 0.85rem;
+}
+
+.admin-form > form > div {
+    margin-bottom: 1rem;
+}

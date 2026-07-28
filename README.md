@@ -226,8 +226,18 @@ URLs en anglais, comme le reste du code : le site pourra être traduit plus tard
 | `GET`/`POST` | `/login`, `/register` | `app_login`, `app_register` | public | Authentification |
 | `POST` | `/logout` | `app_logout` | `ROLE_USER` | Déconnexion |
 | `GET` | `/profile` | `app_profile` | `ROLE_USER` | Historique des parties du joueur |
-| `GET` | `/admin/games` (+ `/new`, `/{id}/edit`, `/{id}` DELETE) | `app_admin_game_*` | `ROLE_ADMIN` | CRUD des jeux |
+| `GET` | `/admin` | `app_admin_dashboard` | `ROLE_ADMIN` | Statistiques du catalogue et des parties |
+| `GET` | `/admin/games` | `app_admin_game_index` | `ROLE_ADMIN` | Catalogue paginé, filtres genre / plateforme / titre |
+| `GET`/`POST` | `/admin/games/new`, `/admin/games/{id}/edit` | `app_admin_game_new`, `_edit` | `ROLE_ADMIN` | Création et édition d'un jeu, jaquette comprise |
+| `POST` | `/admin/games/{id}/delete` | `app_admin_game_delete` | `ROLE_ADMIN` | Suppression, refusée si le jeu a déjà été joué |
+| `POST` | `/admin/games/{id}/cover/remove` | `app_admin_game_remove_cover` | `ROLE_ADMIN` | Retire la jaquette : le jeu sort du tirage sans perdre son historique |
+| `GET` | `/admin/games/{id}/cover` | `app_admin_game_cover` | `ROLE_ADMIN` | Jaquette servie au panel (l'admin a le droit de voir la réponse) |
 | `GET`/`POST` | `/admin/import` | `app_admin_import` | `ROLE_ADMIN` | Formulaire d'import RAWG (nombre de jeux, filtre genre/plateforme) |
+
+**Une seule règle d'accès en `access_control`** : `^/admin` → `ROLE_ADMIN`. C'est le seul
+endroit où un préfixe d'URL vaut mieux qu'un attribut par route — il couvre une section
+entière, y compris le `/admin/import` que le lot 7 écrira. Partout ailleurs, la protection
+reste un `#[IsGranted]` posé à côté du `#[Route]`.
 
 **Pourquoi `POST /play`** : créer une entité sur un `GET` est un effet de bord sur une méthode censée être sûre — et **Turbo Drive (installé) précharge les liens au survol**, ce qui remplirait la base de parties fantômes. Le bouton "Jouer" est donc un `<form method="post">`.
 
@@ -273,6 +283,8 @@ Le classement lit `totalScore` et non la somme des manches : `GameSession::finis
 - **CSS** : grille de révélation (CSS `grid` + overlay par case), barre de progression du timer, thème du jeu. CSS maison dans `assets/styles/`, importé par `assets/app.css`.
 - **JS** (Stimulus, déjà intégré via AssetMapper + StimulusBundle) :
   - `reveal_controller.js` : timer, révélation progressive, appel `fetch` de la réponse, mise à jour du score renvoyé par le serveur ;
+  - `catalog_filter_controller.js` (lot 6) : soumet le formulaire de filtres 300 ms après la dernière frappe. Il **ne filtre rien lui-même** — voir [§14](#14-décisions-actées) ;
+  - `view_mode_controller.js` (lot 6) : bascule grille / liste dense du catalogue admin, mémorisée en `localStorage` ;
   - le contrôleur reçoit ses paramètres par `data-*-value` (URL de soumission, durée, nombre de cases) — pas d'URL en dur dans le JS.
 - **Points d'attention Turbo** (`symfony/ux-turbo` est installé) :
   - Turbo Drive conserve le DOM entre navigations : nettoyer les `setInterval` dans `disconnect()` du contrôleur Stimulus, sinon les timers s'empilent de manche en manche ;
@@ -286,14 +298,16 @@ Le classement lit `totalScore` et non la somme des manches : `GameSession::finis
 - `base.html.twig` : layout général (nav, footer, blocks `stylesheets` / `javascripts` / `body`).
 - Héritage : **toutes** les pages étendent `base.html.twig`. `admin/base.html.twig` étend lui-même le layout racine (héritage à deux niveaux).
 - **Composants réutilisables** — deux niveaux volontairement distincts :
-  - *Twig Components* (`symfony/ux-twig-component`, **installé au lot 5**) pour les composants porteurs de logique : `ScoreBadge`, `RevealGrid` ;
+  - *Twig Components* (`symfony/ux-twig-component`, **installé au lot 5**) pour les composants porteurs de logique : `ScoreBadge`, `RevealGrid`, `GameCard` ;
   - simples `{% include %}` pour les fragments statiques : `_nav.html.twig`, `_footer.html.twig`, `_flash_messages.html.twig`.
 
 **Pourquoi un composant plutôt qu'un `{% include %}`** : un Twig Component est une **classe**, donc il reçoit des services par autowiring. `ScoreBadge` injecte `ScoreCalculator` et calcule lui-même le score maximal d'une partie ; avant lui, `PlayController::result()` et `ProfileController` passaient tous deux un `max_score` au template et le classement en aurait fait un troisième — trois occasions de diverger sur ce que vaut une partie parfaite. `RevealGrid` lit de la même façon le nombre de cases dans `GameRules` : aucun template n'écrit plus « 25 ».
 
-Le `GameCard` prévu à l'origine n'existe pas : aucune page ne liste de jeux avant le CRUD admin du lot 6. Une classe sans appelant n'est pas créée d'avance.
+`GameCard` est né au lot 6, avec son premier appelant : le catalogue admin est la seule page du projet qui affiche des jeux pour eux-mêmes. Ce qui en fait une classe plutôt qu'un `{% include %}` est `$deletable` — savoir si un jeu peut être supprimé est une règle, pas du balisage, et `AdminGameController::delete()` applique la même. Il n'injecte aucun service, contrairement à `ScoreBadge` : le nombre de manches jouées lui est passé par la liste, qui l'a compté **une fois pour toute la page**. Un composant qui interrogerait la base lui-même mettrait une requête derrière chaque carte.
 
 **Où vit le CSS d'un composant** : dans `assets/styles/components.css`, importée par `app.css` — donc chargée partout. `ScoreBadge` s'affiche sur trois pages qui chargent trois feuilles différentes (`game.css`, `auth.css`, `leaderboard.css`) : son style ne peut pas dépendre de celle qui est présente. Seul le *placement* du composant dans une mise en page reste dans la feuille de la page.
+
+La règle vaut pour **tout balisage rendu par plus d'une page**, composant ou non : `.pagination`, écrite dans `auth.css` pour l'historique du profil, n'a rien stylé du jour où le catalogue admin a repris le même `<nav>` — cette page charge `admin.css`. `RevealGrid` a suivi le même chemin : son overlay (`.cover__grid`, `.tile`) vit désormais dans `components.css`, tandis que `.cover` — la scène positionnée contre laquelle il s'aligne — reste dans `game.css`. C'est la frontière : le composant apporte son apparence, la page fournit la boîte.
 
 ---
 
@@ -322,7 +336,9 @@ Le `GameCard` prévu à l'origine n'existe pas : aucune page ne liste de jeux av
 Le socle PHPUnit est déjà en place — l'utiliser, c'est peu de travail pour beaucoup de valeur :
 
 - **Unitaires** (sans base) : `AnswerValidator` (accents, articles, sous-titres, chiffres romains, garde-fou numérique, seuils limites), `ScoreCalculator` (0 / 25 cases / bornes), `RevealCalculator` (grâce, plafond), `GameRules` (invariants refusés au démarrage), les transitions de `Round` et `GameSession`, et `GameSessionManager` sur `MockClock` (réponse juste, réponse fausse, hors délai, abandon vs timeout, manche déjà close, clôture au retour sur l'onglet).
-- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. Le lot 4 y ajoute les **deux branches du `GameSessionVoter`** (la partie d'un joueur connecté est en 403 pour un autre joueur, comme celle d'un invité l'est pour un autre invité), le parcours inscription → connexion automatique, le mot de passe qui n'atteint jamais la base en clair, `/profile` privé, et l'historique qui ignore les parties d'invité jouées depuis le même navigateur. Le lot 5 y ajoute le classement — l'ordre par meilleure partie, les invités exclus, les parties en cours exclues, les ex æquo à rang partagé, la ligne du joueur hors top 20 — parce que tout s'y joue dans le SQL : simuler le repository ne testerait que le template. Un test verrouille aussi la taille de la grille rendue par `RevealGrid`, plus aucun template ne portant le nombre 25, et un autre le proxy de jaquette : nom de fichier neutre et `Cache-Control: private`. À venir avec le lot 6 : accès refusé à `/admin/*` sans `ROLE_ADMIN`.
+- **Fonctionnels** (`WebTestCase`) : **aucun titre de jeu dans le HTML d'une manche en cours** et **403 pour un visiteur qui n'est pas propriétaire de la partie** — les deux règles structurantes du projet, vérifiées plutôt que supposées. Le lot 4 y ajoute les **deux branches du `GameSessionVoter`** (la partie d'un joueur connecté est en 403 pour un autre joueur, comme celle d'un invité l'est pour un autre invité), le parcours inscription → connexion automatique, le mot de passe qui n'atteint jamais la base en clair, `/profile` privé, et l'historique qui ignore les parties d'invité jouées depuis le même navigateur. Le lot 5 y ajoute le classement — l'ordre par meilleure partie, les invités exclus, les parties en cours exclues, les ex æquo à rang partagé, la ligne du joueur hors top 20 — parce que tout s'y joue dans le SQL : simuler le repository ne testerait que le template. Un test verrouille aussi la taille de la grille rendue par `RevealGrid`, plus aucun template ne portant le nombre 25, et un autre le proxy de jaquette : nom de fichier neutre et `Cache-Control: private`. Le lot 6 ajoute le panel : les cinq routes `/admin/*` refusées d'un bloc à un `ROLE_USER` (403) et un visiteur renvoyé au formulaire de connexion, la suppression refusée sur un jeu déjà joué **et vérifiée côté serveur** malgré le bouton absent de la carte, le doublon de titre arrêté par `UniqueEntity` plutôt que par l'index PostgreSQL, l'upload qui atterrit vraiment dans `var/covers/` sous le nom du slug et l'extension réelle du fichier, et le filtre par genre qui **n'ampute pas** les tags affichés — le piège du `WHERE` sur une jointure sélectionnée, que `MEMBER OF` évite.
+
+Ces tests-là écrivent de vrais fichiers : la transaction annule les lignes, pas les fichiers, donc `tearDown()` les supprime. Ils relisent aussi la base après un POST (`clear()` puis `find()`) : le client réinitialise les services entre deux requêtes, l'`EntityManager` compris, si bien que l'instance gardée par le test est détachée et porte encore les valeurs d'avant.
 
 L'isolation par transaction, le catalogue de test et le démarrage d'une partie vivent dans `tests/DatabaseTestCase.php`, dont héritent les trois classes fonctionnelles — elles en portaient trois copies.
 
@@ -344,7 +360,7 @@ symfony php vendor/bin/phpunit
 |---|---|
 | App web retournant du HTML | Twig, toutes les routes de [§5](#5-pages--routes) |
 | Au moins deux ressources exposées | `Game` (CRUD admin) et `GameSession` (create / read / update) — [§4](#4-modèle-de-données) |
-| Au moins un traitement de formulaire | Formulaires Symfony **avec validation et CSRF** : `RegistrationFormType`, `JeuType`, `RawgImportType` — [§5](#5-pages--routes), [§7](#7-intégration-api-rawg--commande-symfony) |
+| Au moins un traitement de formulaire | Formulaires Symfony **avec validation et CSRF** : `RegistrationFormType`, `GameFormType` (upload compris), `RawgImportType` — [§5](#5-pages--routes), [§7](#7-intégration-api-rawg--commande-symfony) |
 | Assets (JS, CSS) | AssetMapper + Stimulus + CSS maison — [§8](#8-assets-js--css) |
 | BDD relationnelle, ORM, Entity, Doctrine, migrations | PostgreSQL 16, 6 entités dont 2 ManyToMany, migrations versionnées — [§4](#4-modèle-de-données), [§10](#10-stack-technique-état-réel-du-projet) |
 | Composants Twig et héritage | `base.html.twig` + héritage à 2 niveaux + Twig Components `ScoreBadge` / `RevealGrid` — [§9](#9-composants-twig--héritage) |
@@ -396,6 +412,54 @@ symfony php vendor/bin/phpunit
 - ✅ **`#[Cache]` porte la fraîcheur du proxy d'image, pas sa visibilité.** `BinaryFileResponse` se déclare `public` dans son propre constructeur, et l'attribut n'écrase jamais une directive déjà posée : le `public: false` est donc passé au constructeur. Un test fonctionnel verrouille `private, max-age=3600` — sans lui, la bascule vers l'attribut aurait rendu les jaquettes publiquement cachables sans que rien ne le signale.
 - ✅ **Le temps est une dépendance, pas un effet de bord** : `GameSessionManager` reçoit `ClockInterface`, `RevealCalculator` et les entités reçoivent l'instant en argument. Personne n'appelle `new \DateTimeImmutable()` en cachette, donc tout est testable à la seconde près.
 - ✅ **Entités `final`** : Doctrine 3.6 sur PHP 8.4 utilise les *lazy objects* natifs, il n'y a plus de proxy généré à hériter.
+- ✅ **Un jeu déjà joué ne se supprime pas.** Ses manches portent l'historique de parties
+  terminées : les effacer fausserait des scores figés, et un `ON DELETE SET NULL` viderait
+  les récaps de leur jaquette et de leur titre. Le panel propose à la place de **retirer la
+  jaquette** — `Game::$playable` devient faux, `pickRandom()` l'ignore, rien n'est perdu.
+  La suppression franche reste ouverte pour un jeu que personne n'a joué. La carte masque
+  le bouton, mais c'est `AdminGameController::delete()` qui décide : un POST fabriqué à la
+  main ne doit pas emporter cinq manches.
+- ✅ **Le slug est dérivé du titre à la création, puis figé.** C'est l'identité du jeu ; le
+  titre n'en est que l'étiquette. Le recalculer à chaque édition renommerait le fichier de
+  jaquette (`{slug}.{ext}`) à chaque correction de typo. Contrepartie assumée : renommer un
+  jeu depuis l'admin puis relancer `app:seed-games` créerait un doublon, la commande
+  cherchant sur le slug dérivé du titre.
+- ✅ **Le formulaire de jeu se lie à l'entité, pas à un DTO.** `RegistrationInput` existait
+  pour empêcher le mot de passe en clair d'atteindre `User` ; aucun champ n'est dangereux
+  ici, et le seul non mappé est l'upload. `Game` gardant un constructeur exigeant, c'est
+  `empty_data` qui le construit — la porte documentée du composant Form, et l'endroit où le
+  slug est dérivé. `UniqueEntity` s'applique alors sur le slug, avec un `error_mapping` qui
+  ramène la violation sous le champ Titre, le seul que l'admin voit.
+- ✅ **Les deux collections du formulaire passent par `by_reference: false`.** Sans lui,
+  PropertyAccess tente d'assigner `Game::$genres`, une propriété `private(set)`, et la
+  requête meurt. Désactivé, il cherche la paire `addGenre()` / `removeGenre()` et applique
+  la différence — ce qui est aussi la façon de dire à Doctrine ce qui a changé plutôt que de
+  lui tendre une collection neuve.
+- ✅ **Les filtres du catalogue s'écrivent en `MEMBER OF`, pas en condition sur la
+  jointure.** Les deux ManyToMany sont jointes *et sélectionnées* pour que douze cartes ne
+  déclenchent pas vingt-quatre requêtes ; un `WHERE genre.id = :id` sur cet alias
+  n'hydraterait la collection qu'avec le genre filtré, et la carte affirmerait que le jeu
+  n'en a pas d'autre. La sous-requête ne touche pas à ce qui est chargé.
+- ✅ **Le filtre du catalogue est instantané à l'écran, mais reste calculé par le serveur.**
+  `catalog_filter_controller.js` soumet le formulaire GET 300 ms après la dernière frappe ;
+  Turbo Drive remplace le contenu sans rechargement, donc l'effet est celui d'un filtrage
+  local. Filtrer réellement dans le navigateur aurait été un piège : il n'aurait vu que les
+  douze jeux de la page affichée et annoncé « aucun résultat » pour un jeu présent en
+  page 2 — insoutenable dès que l'import RAWG remplira le catalogue. Le bouton « Filtrer »
+  reste dans le HTML : sans JavaScript, c'est lui qui fait le travail.
+- ✅ **Le mode d'affichage, lui, ne concerne pas le serveur.** Grille ou liste dense est une
+  classe posée sur le conteneur par `view_mode_controller.js` et retenue en `localStorage` :
+  ni paramètre d'URL, ni cookie, ni requête. `GameCard` rend exactement le même balisage
+  dans les deux cas — un composant qui saurait comment on le dispose n'en serait plus un.
+- ✅ **L'admin voit les jaquettes par une route à lui** (`/admin/games/{id}/cover`).
+  `app_play_image` est indexée sur une manche et gardée par le `GameSessionVoter` ; ici le
+  pare-feu a déjà établi qui demande, et un admin a le droit de voir la réponse. Pas de
+  `#[Cache]` dessus, contrairement au proxy de jeu : une jaquette qu'on vient de remplacer
+  doit apparaître tout de suite.
+- ✅ **Le tableau de bord ne compte pas les comptes inscrits.** Le faire demanderait un
+  `UserRepository` dont l'unique méthode déléguerait à `count([])`, et le projet ne crée pas
+  de repository sans requête propre. Il affiche à la place les joueurs qui ont terminé une
+  partie — le nombre qui dit si le jeu est joué.
 - ✅ `Genre` / `Platform` : vraies entités Doctrine en ManyToMany avec `Game`.
 - ✅ Priorité "aller plus loin" : panel admin + commande d'import RAWG.
 - ✅ Stack figée : Symfony 8.1, PHP 8.4, PostgreSQL 16, AssetMapper (cf. [§10](#10-stack-technique-état-réel-du-projet)).
