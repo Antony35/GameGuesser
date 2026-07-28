@@ -12,8 +12,6 @@ use App\Entity\Genre;
 use App\Entity\Platform;
 use App\Exception\UnknownRawgFilterException;
 use App\Repository\GameRepository;
-use App\Repository\GenreRepository;
-use App\Repository\PlatformRepository;
 use App\Service\CoverDownloader;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -54,8 +52,6 @@ final class GameImportService
         private readonly RawgClient $client,
         private readonly EntityManagerInterface $entityManager,
         private readonly GameRepository $games,
-        private readonly GenreRepository $genres,
-        private readonly PlatformRepository $platforms,
         private readonly CoverDownloader $covers,
         private readonly ValidatorInterface $validator,
     ) {
@@ -323,7 +319,8 @@ final class GameImportService
         // By id, then by name. The name branch is the adoption path: a genre
         // created by hand carries no RAWG id, and a second row named "Action"
         // would violate uniq_genre_name.
-        $genre = $this->genres->findOneBy(['rawgId' => $rawgId]) ?? $this->genres->findOneBy(['name' => $name]);
+        $repository = $this->entityManager->getRepository(Genre::class);
+        $genre = $repository->findOneBy(['rawgId' => $rawgId]) ?? $repository->findOneBy(['name' => $name]);
 
         if (null === $genre) {
             $genre = new Genre($name, $rawgId);
@@ -339,7 +336,8 @@ final class GameImportService
 
     private function findOrCreatePlatform(int $rawgId, string $name): Platform
     {
-        $platform = $this->platforms->findOneBy(['rawgId' => $rawgId]) ?? $this->platforms->findOneBy(['name' => $name]);
+        $repository = $this->entityManager->getRepository(Platform::class);
+        $platform = $repository->findOneBy(['rawgId' => $rawgId]) ?? $repository->findOneBy(['name' => $name]);
 
         if (null === $platform) {
             $platform = new Platform($name, $rawgId);

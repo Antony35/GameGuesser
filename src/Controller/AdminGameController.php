@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Game;
+use App\Entity\Genre;
+use App\Entity\Platform;
 use App\Form\GameFormType;
 use App\Repository\GameRepository;
-use App\Repository\GenreRepository;
-use App\Repository\PlatformRepository;
 use App\Service\CoverStorage;
 use App\Service\GameCoverManager;
 use Doctrine\ORM\EntityManagerInterface;
@@ -55,8 +55,6 @@ final class AdminGameController extends AbstractController
     #[Route('', name: 'index', methods: ['GET'])]
     #[Template('admin/game/index.html.twig')]
     public function index(
-        GenreRepository $genreRepository,
-        PlatformRepository $platformRepository,
         // Query parameters rather than a FormType in GET: there is nothing to
         // validate beyond "an integer", nothing to persist, and MapQueryParameter
         // already turns ?page=0 or ?genre=abc into a 404 before the action runs.
@@ -75,10 +73,13 @@ final class AdminGameController extends AbstractController
         #[MapQueryParameter]
         ?string $q = null,
     ): array {
+        $genres = $this->entityManager->getRepository(Genre::class);
+        $platforms = $this->entityManager->getRepository(Platform::class);
+
         // An id pointing at nothing simply drops the filter: a stale bookmark
         // shows the whole catalogue instead of a 404.
-        $selectedGenre = null !== $genre ? $genreRepository->find($genre) : null;
-        $selectedPlatform = null !== $platform ? $platformRepository->find($platform) : null;
+        $selectedGenre = null !== $genre ? $genres->find($genre) : null;
+        $selectedPlatform = null !== $platform ? $platforms->find($platform) : null;
 
         $paginator = $this->games->paginateForAdmin($selectedGenre, $selectedPlatform, $q, $page, self::PER_PAGE);
         $games = iterator_to_array($paginator);
@@ -91,8 +92,8 @@ final class AdminGameController extends AbstractController
                 static fn (Game $game): int => (int) $game->id,
                 $games,
             )),
-            'genres' => $genreRepository->findBy([], ['name' => 'ASC']),
-            'platforms' => $platformRepository->findBy([], ['name' => 'ASC']),
+            'genres' => $genres->findBy([], ['name' => 'ASC']),
+            'platforms' => $platforms->findBy([], ['name' => 'ASC']),
             'selected_genre' => $selectedGenre,
             'selected_platform' => $selectedPlatform,
             'search' => $q,

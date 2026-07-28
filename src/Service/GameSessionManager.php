@@ -107,8 +107,6 @@ final readonly class GameSessionManager
         $startedAt = $this->openRoundStart($round, $now);
         $revealedTiles = $this->revealCalculator->revealedTilesSince($startedAt, $now);
 
-        $round->recordAttempt($answer);
-
         if ($this->revealCalculator->isExpiredSince($startedAt, $now)) {
             $round->markExpired($revealedTiles, $now);
 

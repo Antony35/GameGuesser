@@ -56,11 +56,11 @@ final class Game
     public ?int $releaseYear = null;
 
     /** @var Collection<int, Genre> */
-    #[ORM\ManyToMany(targetEntity: Genre::class, inversedBy: 'games')]
+    #[ORM\ManyToMany(targetEntity: Genre::class)]
     public private(set) Collection $genres;
 
     /** @var Collection<int, Platform> */
-    #[ORM\ManyToMany(targetEntity: Platform::class, inversedBy: 'games')]
+    #[ORM\ManyToMany(targetEntity: Platform::class)]
     public private(set) Collection $platforms;
 
     public function __construct(

@@ -7,10 +7,9 @@ namespace App\Tests\Service\Rawg;
 use App\Dto\RawgImportInput;
 use App\Entity\Game;
 use App\Entity\Genre;
+use App\Entity\Platform;
 use App\Exception\UnknownRawgFilterException;
 use App\Repository\GameRepository;
-use App\Repository\GenreRepository;
-use App\Repository\PlatformRepository;
 use App\Service\CoverDownloader;
 use App\Service\CoverStorage;
 use App\Service\Rawg\GameImportService;
@@ -191,7 +190,7 @@ final class GameImportServiceTest extends DatabaseTestCase
             self::page([self::rawgGame(1, 'a-game', 'A Game', genres: [['id' => 4, 'name' => 'Action']])]),
         ])->import($this->input());
 
-        $genres = self::getContainer()->get(GenreRepository::class)->findBy(['name' => 'Action']);
+        $genres = $this->entityManager->getRepository(Genre::class)->findBy(['name' => 'Action']);
 
         self::assertCount(1, $genres);
         self::assertSame(4, $genres[0]->rawgId);
@@ -210,8 +209,8 @@ final class GameImportServiceTest extends DatabaseTestCase
             ]),
         ])->import($this->input(limit: 2));
 
-        self::assertCount(1, self::getContainer()->get(GenreRepository::class)->findBy(['name' => 'Action']));
-        self::assertCount(1, self::getContainer()->get(PlatformRepository::class)->findAll());
+        self::assertCount(1, $this->entityManager->getRepository(Genre::class)->findBy(['name' => 'Action']));
+        self::assertCount(1, $this->entityManager->getRepository(Platform::class)->findAll());
     }
 
     /** RAWG caps a page at 40, so any larger limit has to walk the pages. */
@@ -293,8 +292,6 @@ final class GameImportServiceTest extends DatabaseTestCase
             new RawgClient(new MockHttpClient($responses), new ArrayAdapter(), new NullLogger()),
             $this->entityManager,
             $container->get(GameRepository::class),
-            $container->get(GenreRepository::class),
-            $container->get(PlatformRepository::class),
             new CoverDownloader(
                 new MockHttpClient(static fn (): MockResponse => $coversAvailable
                     ? new MockResponse((string) base64_decode(self::PNG, true))

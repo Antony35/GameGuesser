@@ -95,7 +95,7 @@ final class ImportGamesCommand
             ['Importés' => $result->created],
             ['Déjà connus' => $result->duplicates],
             ['Écartés (sans jaquette ou invalides)' => $result->rejected],
-            ['Jouables au total' => $this->games->countPlayable()],
+            ['Jouables au total' => $this->games->statistics()->playable],
         );
 
         if ([] !== $result->errors) {

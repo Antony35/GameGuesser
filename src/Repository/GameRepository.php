@@ -22,16 +22,6 @@ class GameRepository extends ServiceEntityRepository
         parent::__construct($registry, Game::class);
     }
 
-    /** Number of games that own a cover, hence usable in a round. */
-    public function countPlayable(): int
-    {
-        return (int) $this->createQueryBuilder('g')
-            ->select('COUNT(g.id)')
-            ->andWhere('g.localImage IS NOT NULL')
-            ->getQuery()
-            ->getSingleScalarResult();
-    }
-
     /**
      * Catalogue counts for the admin dashboard, in a single aggregate.
      *

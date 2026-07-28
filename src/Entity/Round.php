@@ -47,10 +47,6 @@ final class Round
     #[ORM\Column]
     public private(set) int $score = 0;
 
-    /** Last answer typed by the player, kept for the recap. */
-    #[ORM\Column(length: 255, nullable: true)]
-    public private(set) ?string $submittedAnswer = null;
-
     public function __construct(
         #[ORM\ManyToOne(inversedBy: 'rounds')]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -76,11 +72,6 @@ final class Round
 
         $this->startedAt = self::nextWholeSecond($now);
         $this->status = RoundStatus::InProgress;
-    }
-
-    public function recordAttempt(string $answer): void
-    {
-        $this->submittedAnswer = mb_substr($answer, 0, 255);
     }
 
     public function markFound(int $revealedTiles, int $score, \DateTimeImmutable $now): void
