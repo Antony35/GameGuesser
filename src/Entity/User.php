@@ -88,7 +88,7 @@ final class User implements UserInterface, PasswordAuthenticatedUserInterface
     ) {
     }
 
-    public function changePassword(string $hashedPassword): void
+    public function changePassword(#[\SensitiveParameter] string $hashedPassword): void
     {
         $this->password = $hashedPassword;
     }

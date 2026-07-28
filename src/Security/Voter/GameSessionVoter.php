@@ -29,11 +29,13 @@ final class GameSessionVoter extends Voter
     ) {
     }
 
+    #[\Override]
     protected function supports(string $attribute, mixed $subject): bool
     {
         return self::PLAY === $attribute && $subject instanceof GameSession;
     }
 
+    #[\Override]
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {
         // A session owned by a User is only ever reachable by that User: the two

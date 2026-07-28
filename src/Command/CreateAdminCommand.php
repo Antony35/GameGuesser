@@ -44,7 +44,11 @@ final class CreateAdminCommand
         string $email,
         #[Argument(description: 'Nickname shown on the leaderboard')]
         ?string $nickname = null,
+        // SensitiveParameter: without it, any exception thrown below would print
+        // the password in its stack trace, and the whole point of the hidden
+        // prompt is that it never gets written down.
         #[Option(description: 'Password, prompted for when omitted')]
+        #[\SensitiveParameter]
         ?string $password = null,
     ): int {
         $repository = $this->entityManager->getRepository(User::class);

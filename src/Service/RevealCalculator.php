@@ -15,7 +15,7 @@ use App\Config\GameRules;
 final readonly class RevealCalculator
 {
     public function __construct(
-        public GameRules $rules,
+        private GameRules $rules,
     ) {
     }
 
