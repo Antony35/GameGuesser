@@ -7,17 +7,13 @@ namespace App\Config;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * The five numbers the whole game is built on, as a single injectable object.
+ * The five numbers the whole game is built on, as one injectable object.
  *
- * They live in the parameters of config/services.yaml, which stay the source of
- * truth; this class is only the typed door to them. Injecting the parameters one
- * by one meant four classes repeating the same #[Autowire] lines and two of them
- * validating the very same invariant — so the grid size could be rejected by one
- * service and accepted by another depending on which one was built first.
+ * The parameters of config/services.yaml stay the source of truth; this is the
+ * typed door to them, and the single place their invariants are checked.
  *
  * Nothing derived is stored here: penaltyPerTile belongs to ScoreCalculator and
- * interval() to RevealCalculator. This object carries configuration, the
- * calculators carry the rules.
+ * interval() to RevealCalculator. This carries configuration, they carry rules.
  */
 final readonly class GameRules
 {

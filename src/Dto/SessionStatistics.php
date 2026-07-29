@@ -7,9 +7,9 @@ namespace App\Dto;
 /**
  * Aggregates over the finished sessions, for the admin dashboard.
  *
- * Sessions still in progress are left out on purpose: their totalScore is 0
- * until finish() freezes it, so counting them would drag the average down with
- * scores that do not exist yet.
+ * Sessions still in progress are left out: their totalScore is 0 until finish()
+ * freezes it, so counting them would drag the average down with scores that do
+ * not exist yet.
  */
 final readonly class SessionStatistics
 {

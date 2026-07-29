@@ -17,14 +17,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Fills the catalogue from RAWG.
  *
- * The command owns no import rule whatsoever: it builds a RawgImportInput,
- * hands it to GameImportService and prints the ImportResult. /admin/import does
- * exactly the same three things through a form. Everything that could differ
- * between the two — pagination, deduplication, cover download — lives in the
- * service, where a single test covers both.
- *
- * Rerunning it is safe by construction: a game already in the catalogue is
- * recognised and completed, never duplicated nor overwritten.
+ * Owns no import rule: it builds a RawgImportInput, hands it to
+ * GameImportService and prints the ImportResult, exactly as /admin/import does.
+ * Rerunning it is safe — a known game is completed, never duplicated.
  */
 #[AsCommand(
     name: 'app:import-games',
@@ -40,7 +35,7 @@ final class ImportGamesCommand
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Option(description: 'How many RAWG results to examine')]
+        #[Option(description: 'How many games to add to the catalogue')]
         int $limit = RawgImportInput::DEFAULT_LIMIT,
         #[Option(description: 'RAWG genre slug, e.g. action or role-playing-games-rpg')]
         ?string $genre = null,
@@ -60,11 +55,10 @@ final class ImportGamesCommand
 
         $io->title('Import RAWG');
 
-        // The bar starts on the first game rather than before the call: the
-        // service resolves the filters first, and a run that dies on an unknown
-        // genre would otherwise leave a bar sitting at 100% above the error.
-        // Sized on the ceiling, since the real total is unknown until the last
-        // page comes back — progressFinish() fills whatever is left.
+        // Started on the first import and not before the call: the service
+        // resolves the filters first, and a run dying on an unknown genre would
+        // leave a bar sitting above the error. A run that finds fewer new games
+        // than asked never reaches the end — progressFinish() fills what is left.
         $started = false;
         $onProgress = function () use ($io, $input, &$started): void {
             if (!$started) {
@@ -95,7 +89,7 @@ final class ImportGamesCommand
             ['Importés' => $result->created],
             ['Déjà connus' => $result->duplicates],
             ['Écartés (sans jaquette ou invalides)' => $result->rejected],
-            ['Jouables au total' => $this->games->countPlayable()],
+            ['Jouables au total' => $this->games->statistics()->playable],
         );
 
         if ([] !== $result->errors) {
@@ -104,6 +98,17 @@ final class ImportGamesCommand
 
         if (0 === $result->examined) {
             $io->warning('RAWG n’a renvoyé aucun résultat pour ces filtres.');
+
+            return Command::SUCCESS;
+        }
+
+        if ($result->created < $input->limit) {
+            $io->warning(\sprintf(
+                '%d jeu(x) ajouté(s) sur les %d demandés : sur %d résultats parcourus, RAWG n’a rien proposé d’autre que le catalogue ne connaisse déjà.',
+                $result->created,
+                $input->limit,
+                $result->examined,
+            ));
 
             return Command::SUCCESS;
         }

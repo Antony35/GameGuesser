@@ -3,13 +3,9 @@ import { Controller } from '@hotwired/stimulus';
 /*
  * Switches the catalogue between cards and a dense list.
  *
- * Purely a matter of looking: the mode is a class on the container, and the
- * cards themselves know nothing about it — GameCard renders the same markup
- * either way. Which is why this is not a query parameter and never reaches the
- * server.
- *
- * The choice is kept in localStorage rather than in a cookie: nothing on the
- * server has any use for it.
+ * Purely a matter of looking: the mode is a class on the container and GameCard
+ * renders the same markup either way, which is why this never reaches the
+ * server — localStorage rather than a cookie, for the same reason.
  */
 export default class extends Controller {
     static targets = ['grid', 'button'];
@@ -34,8 +30,8 @@ export default class extends Controller {
     apply(list) {
         this.gridTarget.classList.toggle(this.listClassValue, list);
 
-        // aria-pressed and not a class alone: the pair of buttons is a toggle,
-        // and a screen reader has to be told which one is on.
+        // aria-pressed and not a class alone: a screen reader has to be told which
+        // of the two is on.
         this.buttonTargets.forEach((button) => {
             const pressed = (button.dataset.viewModeModeParam === 'list') === list;
 

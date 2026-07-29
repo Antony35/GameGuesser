@@ -1,0 +1,17 @@
+{# Catch-all: every status without a template of its own lands here, so a 502 or
+   a 405 is never the bare Symfony page in production. #}
+{% extends 'base.html.twig' %}
+
+{% block title %}Erreur {{ status_code }} — GameGuesser{% endblock %}
+
+{% block body %}
+    <section class="error-page">
+        <p class="error-page__code">{{ status_code }}</p>
+        <h1 class="error-page__title">Quelque chose s'est mal passé</h1>
+        <p class="error-page__lead">
+            L'erreur a été enregistrée. Si elle revient, il n'y a rien à faire de ton côté.
+        </p>
+
+        <a class="btn btn--primary btn--large" href="{{ path('app_home') }}">Retour à l'accueil</a>
+    </section>
+{% endblock %}

@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{# The session is over: this is the first template allowed to display titles. #}
+{# The session is over: the first template allowed to display titles. #}
 
 {% block title %}Résultat de la partie — GameGuesser{% endblock %}
 
@@ -12,8 +12,6 @@
     <section class="result">
         <p class="result__eyebrow">Partie terminée</p>
 
-        {# The maximum is no longer passed by the controller: the component asks
-           ScoreCalculator for it. #}
         <h1 class="result__score">
             <twig:ScoreBadge :score="session.totalScore" class="score-badge--large" />
         </h1>
@@ -22,7 +20,6 @@
             {{ found > 1 ? "#{found} jeux trouvés" : "#{found} jeu trouvé" }} sur {{ rounds_total }}.
         </p>
 
-        {# One line per round: five rounds have to fit on screen without scrolling. #}
         <ol class="recap">
             {% for round in session.rounds %}
                 <li class="recap__item recap__item--{{ round.status.value }}">
@@ -37,9 +34,8 @@
         </ol>
 
         <div class="result__actions">
-            {# Same POST as the home page: starting a session is never a GET. #}
             <form method="post" action="{{ path('app_play_start') }}">
-                <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('submit') }}">
+                <twig:CsrfField />
                 <button type="submit" class="btn btn--primary btn--large">Rejouer</button>
             </form>
 

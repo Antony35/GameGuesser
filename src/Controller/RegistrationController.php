@@ -20,12 +20,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /**
  * Account creation.
  *
- * The single action of the project that turns a form into a new row, hence the
- * invokable controller.
- *
- * The plain password lives in the RegistrationInput and in the hasher call, and
- * nowhere else: it is never assigned to the entity, so it cannot be flushed by
- * accident.
+ * The plain password lives in the RegistrationInput and in the hasher call and
+ * nowhere else: never assigned to the entity, it cannot be flushed by accident.
  */
 final class RegistrationController extends AbstractController
 {
@@ -38,9 +34,7 @@ final class RegistrationController extends AbstractController
 
     /**
      * The form is handed over unrendered: the listener behind #[Template] calls
-     * createView() itself, and answers 422 instead of 200 when it finds a
-     * submitted invalid form among the parameters — the very behaviour
-     * AbstractController::render() had, kept without the render() call.
+     * createView() itself and answers 422 when it finds a submitted invalid form.
      *
      * @return array<string, mixed>|Response
      */
@@ -48,10 +42,9 @@ final class RegistrationController extends AbstractController
     #[Template('security/register.html.twig')]
     public function __invoke(Request $request, #[CurrentUser] ?User $currentUser): array|Response
     {
-        // Not an access check — this page protects nothing. It guards against a
-        // back button landing a logged in player on the form: submitting it would
-        // create a second account and silently log them into it, away from their
-        // own history.
+        // Not an access check: it guards against a back button landing a logged in
+        // player here, where submitting would create a second account and log them
+        // into it, away from their own history.
         if (null !== $currentUser) {
             return $this->redirectToRoute('app_home');
         }
@@ -63,7 +56,7 @@ final class RegistrationController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $user = new User($input->email, $input->nickname);
             // hashPassword takes the User because the algorithm is configured per
-            // class: the entity decides how it is hashed, not the caller.
+            // class: the entity decides how it is hashed.
             $user->changePassword($this->passwordHasher->hashPassword($user, $input->plainPassword));
 
             $this->entityManager->persist($user);
@@ -71,8 +64,7 @@ final class RegistrationController extends AbstractController
 
             $this->addFlash('success', \sprintf('Bienvenue, %s ! Ton compte est créé.', $user->nickname));
 
-            // Logging in here rather than redirecting to /login: the password was
-            // just typed twice, asking for it a third time buys nothing.
+            // The password was just typed twice; asking a third time buys nothing.
             $this->security->login($user);
 
             return $this->redirectToRoute('app_home');

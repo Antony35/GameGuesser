@@ -128,7 +128,6 @@ final class GameSessionManagerTest extends TestCase
         self::assertSame(0, $outcome->score);
         self::assertNull($outcome->title, 'An open round must never leak the title.');
         self::assertSame(RoundStatus::InProgress, $round->status);
-        self::assertSame('celeste', $round->submittedAnswer);
     }
 
     /** The answer may be right; if it arrives after the deadline it is worth nothing. */

@@ -7,8 +7,8 @@ namespace App\Exception;
 /**
  * Raised when an answer targets a round that is already over.
  *
- * This is what stops a player from replaying a round to improve their score:
- * the controller turns it into a 409.
+ * What stops a player from replaying a round to improve their score. The
+ * controller turns it into a 409.
  */
 final class RoundAlreadyClosedException extends \RuntimeException
 {

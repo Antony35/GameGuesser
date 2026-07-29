@@ -7,14 +7,9 @@ namespace App\Dto;
 /**
  * The tally of one import run, shown identically by the console and the panel.
  *
- * Mutable where most DTOs of this project are readonly, and for the same reason
- * GameSession is: it is filled one game at a time, so it owns the transitions
- * instead of exposing counters anyone could set. `private(set)` is what makes
- * that hold — the values are read everywhere and written only from here.
- *
- * Three outcomes rather than the single `skipped` the spec first sketched: an
- * admin who reruns an import needs to tell "you already had these 38" from "6
- * were unusable", because only the second one is worth acting on.
+ * Three outcomes and not the single `skipped` first sketched: an admin rerunning
+ * an import needs to tell "you already had these 38" from "6 were unusable",
+ * because only the second is worth acting on.
  */
 final class ImportResult
 {
@@ -30,7 +25,7 @@ final class ImportResult
     /** @var list<string> Human-readable reasons, shown as-is to the admin. */
     public private(set) array $errors = [];
 
-    /** Everything RAWG handed over, which is what --limit actually bounds. */
+    /** Everything RAWG handed over, whether it reached the catalogue or not. */
     public int $examined {
         get => $this->created + $this->duplicates + $this->rejected;
     }
@@ -46,11 +41,10 @@ final class ImportResult
     }
 
     /**
-     * A reason is only recorded when it says something an admin can act on.
+     * A reason is recorded only when it says something an admin can act on.
      *
      * "No cover on RAWG" is the common case and would drown the recap in forty
-     * identical lines; the count carries it. A validation failure, on the other
-     * hand, names a specific game and is worth reading.
+     * identical lines; the count carries it.
      */
     public function recordRejected(?string $reason = null): void
     {

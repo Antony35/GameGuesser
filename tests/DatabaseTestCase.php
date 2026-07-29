@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Entity\Game;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -47,6 +48,17 @@ abstract class DatabaseTestCase extends WebTestCase
 
         $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->entityManager->getConnection()->beginTransaction();
+
+        // login_throttling counts in a cache, which the rollback below cannot
+        // reach: a test burning five attempts would throttle the next one.
+        // Pointing the pool at an ArrayAdapter does not work either — pools carry
+        // kernel.reset, so in debug mode it is emptied between two requests of
+        // the same test, and nothing would ever be throttled.
+        $limiterCache = self::getContainer()->get('cache.rate_limiter');
+
+        if ($limiterCache instanceof CacheItemPoolInterface) {
+            $limiterCache->clear();
+        }
     }
 
     protected function tearDown(): void

@@ -9,17 +9,16 @@ use App\Config\GameRules;
 /**
  * Turns a number of revealed tiles into the score of a round.
  *
- * Linear decay: the whole grid revealed is worth nothing, and every tile costs
- * the same. Kept free of Doctrine and HTTP so it stays unit testable.
+ * Linear decay: the whole grid revealed is worth nothing, every tile costs the
+ * same. No Doctrine, no HTTP, so it stays unit testable.
  */
 final readonly class ScoreCalculator
 {
     public function __construct(
-        public GameRules $rules,
+        private GameRules $rules,
     ) {
     }
 
-    /** Score of a round answered after $revealedTiles tiles, never negative. */
     public function scoreFor(int $revealedTiles): int
     {
         if ($revealedTiles < 0) {
@@ -29,19 +28,17 @@ final readonly class ScoreCalculator
         return max(0, $this->rules->baseScore - $this->penaltyPerTile() * $revealedTiles);
     }
 
-    /** Points lost per revealed tile, displayed in the rules. */
     public function penaltyPerTile(): int
     {
         return intdiv($this->rules->baseScore, $this->rules->roundTiles);
     }
 
     /**
-     * Highest score a full session can reach, the scale every score is shown
-     * against.
+     * The scale every score is shown against.
      *
-     * No $rounds argument: every caller passed the very same
-     * GameRules::$roundsPerSession, and a parameter nobody varies is an
-     * invitation to display a score against a scale the game does not use.
+     * No $rounds argument: every caller passed the same roundsPerSession, and a
+     * parameter nobody varies invites a score shown against a scale the game does
+     * not use.
      */
     public function maxSessionScore(): int
     {

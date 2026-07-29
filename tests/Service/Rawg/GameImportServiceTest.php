@@ -7,10 +7,9 @@ namespace App\Tests\Service\Rawg;
 use App\Dto\RawgImportInput;
 use App\Entity\Game;
 use App\Entity\Genre;
+use App\Entity\Platform;
 use App\Exception\UnknownRawgFilterException;
 use App\Repository\GameRepository;
-use App\Repository\GenreRepository;
-use App\Repository\PlatformRepository;
 use App\Service\CoverDownloader;
 use App\Service\CoverStorage;
 use App\Service\Rawg\GameImportService;
@@ -191,7 +190,7 @@ final class GameImportServiceTest extends DatabaseTestCase
             self::page([self::rawgGame(1, 'a-game', 'A Game', genres: [['id' => 4, 'name' => 'Action']])]),
         ])->import($this->input());
 
-        $genres = self::getContainer()->get(GenreRepository::class)->findBy(['name' => 'Action']);
+        $genres = $this->entityManager->getRepository(Genre::class)->findBy(['name' => 'Action']);
 
         self::assertCount(1, $genres);
         self::assertSame(4, $genres[0]->rawgId);
@@ -210,8 +209,8 @@ final class GameImportServiceTest extends DatabaseTestCase
             ]),
         ])->import($this->input(limit: 2));
 
-        self::assertCount(1, self::getContainer()->get(GenreRepository::class)->findBy(['name' => 'Action']));
-        self::assertCount(1, self::getContainer()->get(PlatformRepository::class)->findAll());
+        self::assertCount(1, $this->entityManager->getRepository(Genre::class)->findBy(['name' => 'Action']));
+        self::assertCount(1, $this->entityManager->getRepository(Platform::class)->findAll());
     }
 
     /** RAWG caps a page at 40, so any larger limit has to walk the pages. */
@@ -223,6 +222,50 @@ final class GameImportServiceTest extends DatabaseTestCase
         ])->import($this->input(limit: 2));
 
         self::assertSame(2, $result->created);
+    }
+
+    /**
+     * The limit counts creations, and a known game does not eat into it.
+     *
+     * This is the bug the rule was written for: a catalogue holding RAWG's first
+     * results filled its whole order with games it already had, reported "40
+     * already known", and imported nothing — on every single run, since the
+     * ordering is stable and every run restarts on page 1.
+     */
+    public function testAKnownGameDoesNotUseUpTheLimit(): void
+    {
+        $this->existingGame('one', 'One', rawgId: 1);
+
+        $result = $this->importer([
+            self::page([self::rawgGame(1, 'one', 'One')], hasNext: true),
+            self::page([self::rawgGame(2, 'two', 'Two')], hasNext: false),
+        ])->import($this->input(limit: 1));
+
+        self::assertSame(1, $result->created);
+        self::assertSame(1, $result->duplicates);
+        self::assertNotNull($this->game('two'));
+    }
+
+    /**
+     * The ceiling that pays for the rule above: an order RAWG cannot fill would
+     * otherwise page on until the API runs out, hundreds of calls later.
+     */
+    public function testTheRunStopsAtThePageCeilingRatherThanPagingForever(): void
+    {
+        $this->existingGame('one', 'One', rawgId: 1);
+
+        // Ten pages offering nothing new, and not one more: MockHttpClient throws
+        // when asked for a response it was not handed, so an eleventh call fails
+        // this test instead of passing unnoticed.
+        $pages = array_map(
+            static fn (): MockResponse => self::page([self::rawgGame(1, 'one', 'One')], hasNext: true),
+            range(1, 10),
+        );
+
+        $result = $this->importer($pages)->import($this->input(limit: 5));
+
+        self::assertSame(0, $result->created);
+        self::assertSame(10, $result->examined);
     }
 
     /** And it stops on the limit, mid-page, rather than importing the whole page. */
@@ -293,8 +336,6 @@ final class GameImportServiceTest extends DatabaseTestCase
             new RawgClient(new MockHttpClient($responses), new ArrayAdapter(), new NullLogger()),
             $this->entityManager,
             $container->get(GameRepository::class),
-            $container->get(GenreRepository::class),
-            $container->get(PlatformRepository::class),
             new CoverDownloader(
                 new MockHttpClient(static fn (): MockResponse => $coversAvailable
                     ? new MockResponse((string) base64_decode(self::PNG, true))

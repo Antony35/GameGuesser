@@ -21,15 +21,12 @@
                 <a href="{{ path('app_home') }}">Va en lancer une.</a>
             </p>
         {% else %}
-            {# The rounds were fetch-joined by the paginator, so currentScore()
-               and foundCount() walk an already loaded collection: no query fires
-               inside this loop. #}
+            {# The rounds were fetch-joined, so the virtual properties below walk
+               a loaded collection and no query fires in this loop. #}
             <ul class="history">
                 {% for game_session in sessions %}
                     <li class="history__item">
                         <span class="history__date">
-                            {# |date and not format_datetime: the latter needs
-                               twig/intl-extra, a whole dependency for one line. #}
                             <time datetime="{{ game_session.startedAt|date('c') }}">
                                 {{ game_session.startedAt|date('d/m/Y à H:i') }}
                             </time>
@@ -43,11 +40,8 @@
                             {{ game_session.foundCount }} / {{ rounds_total }} trouvés
                         </span>
 
-                        {# currentScore() and not a ternary on totalScore: finish()
-                           freezes the very same sum into totalScore, so choosing
-                           between the two would be a rule living in a template.
-                           totalScore exists to be sorted on in SQL, for the
-                           leaderboard. #}
+                        {# currentScore and not totalScore: a session may still be
+                           running. totalScore exists to be sorted on in SQL. #}
                         <twig:ScoreBadge :score="game_session.currentScore" class="history__score" />
 
                         <span class="history__action">
@@ -61,19 +55,8 @@
                 {% endfor %}
             </ul>
 
-            {% if pages > 1 %}
-                <nav class="pagination" aria-label="Pages de l'historique">
-                    {% if page > 1 %}
-                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page - 1}) }}">Précédent</a>
-                    {% endif %}
-
-                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
-
-                    {% if page < pages %}
-                        <a class="btn btn--ghost" href="{{ path('app_profile', {page: page + 1}) }}">Suivant</a>
-                    {% endif %}
-                </nav>
-            {% endif %}
+            <twig:Pagination :page="page" :total="total" :perPage="per_page"
+                             route="app_profile" label="Pages de l'historique" />
         {% endif %}
     </section>
 {% endblock %}

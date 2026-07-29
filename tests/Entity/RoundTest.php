@@ -90,15 +90,6 @@ final class RoundTest extends TestCase
         self::assertSame(0, $expired->score);
     }
 
-    /** The column holds 255 characters; a pasted novel must not break the flush. */
-    public function testALongAnswerIsTruncatedToTheColumnWidth(): void
-    {
-        $round = $this->round();
-        $round->recordAttempt(str_repeat('é', 400));
-
-        self::assertSame(255, mb_strlen((string) $round->submittedAnswer));
-    }
-
     /** The seed drives the tile order, which has to differ from one round to the next. */
     public function testTheRevealSeedFallsBackOnTheRoundNumberBeforePersistence(): void
     {

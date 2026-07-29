@@ -14,16 +14,13 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 /**
- * The form is a class and not markup in a template because it carries the shape
- * of the data: field types, labels and constraints live in one place, and the
- * template only renders whatever it is given.
- *
- * No constraints here: they are on RegistrationInput. A rule written in the form
- * only applies to requests coming through that form, while a rule on the object
+ * No constraints here: they live on RegistrationInput. A rule written in a form
+ * only applies to requests coming through that form, one written on the object
  * applies wherever the object is built.
  */
 final class RegistrationFormType extends AbstractType
 {
+    #[\Override]
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
@@ -36,8 +33,8 @@ final class RegistrationFormType extends AbstractType
                 'help' => 'Le nom affiché au classement.',
                 'attr' => ['autocomplete' => 'nickname', 'maxlength' => 30],
             ])
-            // RepeatedType renders two inputs and only lets the value through
-            // when both match, so the mismatch never reaches the validator.
+            // Only lets the value through when both match, so a mismatch never
+            // reaches the validator.
             ->add('plainPassword', RepeatedType::class, [
                 'type' => PasswordType::class,
                 'invalid_message' => 'Les deux mots de passe ne correspondent pas.',
@@ -52,6 +49,7 @@ final class RegistrationFormType extends AbstractType
             ]);
     }
 
+    #[\Override]
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([

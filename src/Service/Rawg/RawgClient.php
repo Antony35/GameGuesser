@@ -14,40 +14,27 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Everything this project knows about talking to RAWG, and nothing else.
+ * Everything this project knows about talking to RAWG, and nothing else: it
+ * speaks HTTP and returns plain arrays, GameImportService decides what to do
+ * with them.
  *
- * It speaks HTTP and returns plain arrays; it never touches Doctrine and never
- * decides what to do with a game. GameImportService does that. The split is what
- * lets the import be tested against a MockHttpClient with no database, and the
- * mapping be tested with no network.
- *
- * The API key appears nowhere below: the `rawg.client` scoped client declared in
- * framework.yaml carries the base URI and the `key` query parameter. Naming the
- * constructor argument $rawgClient is what binds this class to that client —
- * Symfony matches a scoped client to an argument named after it, so the wiring
- * is the parameter name itself.
+ * The API key appears nowhere below — the `rawg.client` scoped client of
+ * framework.yaml carries it. The wiring is the parameter name itself: renaming
+ * $rawgClient would silently hand this class the generic client.
  */
 final readonly class RawgClient
 {
-    /**
-     * RAWG caps page_size at 40. Asking for 100 answers 200 with 40 results and
-     * no warning, so the ceiling has to be known here rather than discovered.
-     */
+    /** RAWG caps page_size at 40, and answers a bigger ask with 40 and no warning. */
     public const int MAX_PAGE_SIZE = 40;
 
     /**
-     * Most-added first. A guessing game needs games players might recognise, and
-     * `added` (how many RAWG users put the game in a collection) is the closest
-     * thing the API offers to notoriety. Not an admin-facing option: importing
-     * obscure games is never the goal.
+     * Most-added first: a guessing game needs games players might recognise, and
+     * `added` is the closest thing the API offers to notoriety. Not an option —
+     * importing obscure games is never the goal.
      */
     private const string ORDERING = '-added';
 
-    /**
-     * Genres and platforms are a fixed vocabulary — 19 and 51 entries that have
-     * not moved in years. A week of cache costs nothing and spares the quota on
-     * every render of the import form.
-     */
+    /** A fixed vocabulary: a week of cache spares the quota on every form render. */
     private const int REFERENCE_TTL = 604800;
 
     /** Safety net on the reference pagination, so a broken `next` cannot spin. */
@@ -61,11 +48,9 @@ final readonly class RawgClient
     }
 
     /**
-     * One page of games, filters applied.
-     *
      * The page size is always MAX_PAGE_SIZE: RAWG paginates by offset, so
-     * shrinking the last page to fit a --limit would shift every following
-     * offset. The caller trims what it does not need.
+     * shrinking the last page to fit a --limit would shift every following one.
+     * The caller trims what it does not need.
      *
      * @return array{results: list<array<string, mixed>>, hasNextPage: bool}
      */
@@ -75,8 +60,8 @@ final readonly class RawgClient
             'ordering' => self::ORDERING,
             'page_size' => self::MAX_PAGE_SIZE,
             'page' => $page,
-            // Left out entirely when null: an empty `genres=` would be read as a
-            // filter matching nothing rather than as no filter at all.
+            // Dropped when null: an empty `genres=` reads as a filter matching
+            // nothing rather than as no filter at all.
             'genres' => $genre,
             'platforms' => $platformId,
         ], static fn (mixed $value): bool => null !== $value));
@@ -89,7 +74,6 @@ final readonly class RawgClient
 
         return [
             'results' => $results,
-            // RAWG hands back the URL of the next page, or null on the last one.
             'hasNextPage' => null !== ($payload['next'] ?? null),
         ];
     }
@@ -107,11 +91,8 @@ final readonly class RawgClient
     }
 
     /**
-     * A whole reference list, paginated then cached.
-     *
-     * /platforms holds 51 entries over pages of 50, so even a "small" list has
-     * to be followed to its end — the kind of detail that would have silently
-     * hidden the last platform.
+     * /platforms holds 51 entries over pages of 50, so even a "small" list has to
+     * be followed to its end or the last platform silently disappears.
      *
      * @return list<RawgReference>
      */
@@ -151,13 +132,10 @@ final readonly class RawgClient
     }
 
     /**
-     * The one place where an HTTP exchange is turned into either an array or a
-     * domain exception.
-     *
-     * toArray(false) is deliberate: without it, a 401 would surface as a
+     * toArray(false) is deliberate: left to true, a 401 surfaces as a
      * ClientException whose message quotes the URL — API key included — into the
-     * logs. Reading the status first keeps the secret out of everything this
-     * method can produce.
+     * logs. Reading the status first keeps the secret out of anything this method
+     * can produce.
      *
      * @param array<string, scalar> $query
      *
@@ -181,8 +159,7 @@ final readonly class RawgClient
 
             $payload = $response->toArray(false);
         } catch (ExceptionInterface $exception) {
-            // Timeout, DNS failure, connection reset, unparsable JSON: from here
-            // they are one and the same event.
+            // Timeout, DNS failure, reset, unparsable JSON: one event from here.
             $this->logger->error('RAWG request failed: {message}', ['message' => $exception->getMessage(), 'endpoint' => $endpoint]);
 
             throw RawgUnavailableException::transport($exception);

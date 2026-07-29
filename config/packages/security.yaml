@@ -23,6 +23,10 @@ security:
             lazy: true
             provider: app_user_provider
 
+            # Ours rather than the one form_login installs: a fetch() must get a
+            # 401 JSON, not a redirect to a login page it would parse as JSON.
+            entry_point: App\Security\JsonAwareEntryPoint
+
             form_login:
                 login_path: app_login
                 check_path: app_login
@@ -34,6 +38,13 @@ security:
                 # config/packages/csrf.yaml.
                 enable_csrf: true
                 default_target_path: app_home
+
+            # Brute force, the one attack a login form invites by design. Five
+            # attempts per minute and per IP, then 429 — a human who mistyped
+            # twice never notices it. Symfony also throttles per username, five
+            # times slower, so one account cannot be hammered from many IPs.
+            login_throttling:
+                max_attempts: 5
 
             logout:
                 path: app_logout

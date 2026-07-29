@@ -33,18 +33,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 /**
  * The gameplay itself.
  *
- * Not invokable, unlike HomeController: the six actions share a route prefix,
- * the same dependencies and the same access check, so splitting them into six
- * classes would only duplicate the constructor.
+ * Two rules hold across every action here: the game title never reaches a
+ * template, only the JSON of a closed round; and nothing the browser sends is
+ * trusted, the server clock being the only input.
  *
- * Two rules hold across every action here:
- *  - the game title never reaches the template, only the JSON of a closed round;
- *  - nothing sent by the browser is trusted, the clock is the only input.
- *
- * statusCode: 403 on every access check is deliberate. Left to its default, a
- * denied guest raises an AccessDeniedException, which the firewall turns into
- * "please authenticate" — a 401 today, a redirect to the login form once batch 4
- * adds one. A visitor knocking on someone else's game is not missing a login,
+ * statusCode: 403 everywhere is deliberate. Left to its default, a denied
+ * visitor is redirected to the login form — but they are not missing a login,
  * they are simply not the owner.
  */
 #[Route('/play', name: 'app_play_')]
@@ -58,17 +52,13 @@ final class PlayController extends AbstractController
     ) {
     }
 
-    /**
-     * POST and not GET: this writes to the database, and Turbo Drive prefetches
-     * links on hover, which would fill the table with ghost sessions.
-     */
+    /** POST because it writes, and Turbo prefetches links on hover. */
     #[Route('', name: 'start', methods: ['POST'])]
     #[IsCsrfTokenValid('submit', tokenKey: '_csrf_token')]
     public function start(Request $request, #[CurrentUser] ?User $user): Response
     {
-        // The stateless CSRF setup never touches the session, so a guest may not
-        // have one yet. Without an id there is no owner, and the voter would let
-        // anybody in: the session is started explicitly here.
+        // Stateless CSRF never touches the session, so a guest may not have one
+        // yet — and without an id there is no owner for the voter to check.
         $httpSession = $request->getSession();
 
         if (!$httpSession->isStarted()) {
@@ -91,8 +81,8 @@ final class PlayController extends AbstractController
     }
 
     /**
-     * Both redirects below are Responses, and the listener behind #[Template]
-     * leaves them alone: it only renders when the controller returns an array.
+     * array|Response because the listener behind #[Template] steps aside as soon
+     * as an action hands back a Response.
      *
      * @return array<string, mixed>|Response
      */
@@ -101,8 +91,7 @@ final class PlayController extends AbstractController
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
     public function round(GameSession $session, int $number): array|Response
     {
-        // A tab closed mid-round leaves the clock running server side; the rounds
-        // that expired meanwhile are settled before anything is displayed.
+        // A tab closed mid-round leaves the clock running server side.
         $this->gameSessionManager->closeExpiredRounds($session);
 
         $current = $session->currentRound;
@@ -111,9 +100,8 @@ final class PlayController extends AbstractController
             return $this->redirectToRoute('app_play_result', ['session' => $session->id]);
         }
 
-        // Only the round in progress is reachable. Otherwise going back to an
-        // earlier round would give a second look at its cover, and jumping ahead
-        // would let a player start every round at once.
+        // Only the round in progress is reachable: going back would give a second
+        // look at a cover, jumping ahead would start every round at once.
         if ($current->number !== $number) {
             return $this->redirectToRoute('app_play_round', ['session' => $session->id, 'number' => $current->number]);
         }
@@ -123,8 +111,7 @@ final class PlayController extends AbstractController
         $revealedTiles = $this->gameSessionManager->revealedTiles($current);
 
         return [
-            // Deliberately no Game object in the template scope: the title cannot
-            // leak into the HTML by accident.
+            // No Game in the template scope: the title cannot leak by accident.
             'session_id' => $session->id,
             'round_number' => $current->number,
             'rounds_total' => $this->rules->roundsPerSession,
@@ -134,9 +121,8 @@ final class PlayController extends AbstractController
             'interval' => $this->revealCalculator->interval(),
             'duration' => $this->rules->roundDuration,
             'revealed_tiles' => $revealedTiles,
-            // What the round is worth right now. The template only prints it; the
-            // browser recomputes it on every tile from the two values below,
-            // because it is the only one that knows the timer has moved.
+            // What the round is worth right now. The browser recomputes it on
+            // every tile from the two values below.
             'potential_score' => $this->scoreCalculator->scoreFor($revealedTiles),
             'base_score' => $this->rules->baseScore,
             'penalty_per_tile' => $this->scoreCalculator->penaltyPerTile(),
@@ -146,14 +132,10 @@ final class PlayController extends AbstractController
     }
 
     /**
-     * Neutral URL for the cover.
-     *
-     * The file lives in var/covers/, outside public/, and its name is built from
-     * the slug: serving it directly would put the answer in the network tab.
+     * Neutral URL for the cover: the file is named after the slug, so serving it
+     * directly would put the answer in the network tab.
      */
     #[Route('/{session}/round/{number}/image', name: 'image', requirements: ['number' => '\d+'], methods: ['GET'])]
-    // Freshness as an attribute rather than a setter on the response: an hour is
-    // a policy of this route, not a detail of how the file is streamed.
     #[Cache(maxage: 3600)]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
     public function image(GameSession $session, int $number, CoverStorage $coverStorage): BinaryFileResponse
@@ -165,15 +147,12 @@ final class PlayController extends AbstractController
             throw $this->createNotFoundException('This round has no cover.');
         }
 
-        // public: false, and not #[Cache(public: false)] on the route: a
-        // BinaryFileResponse marks itself public in its own constructor, and the
-        // Cache attribute deliberately never overrides a directive the response
-        // already carries. The freshness above still comes from the attribute —
-        // nothing sets max-age here.
+        // public: false here and not on the attribute: a BinaryFileResponse marks
+        // itself public in its constructor, and #[Cache] never overrides a
+        // directive the response already carries.
         $response = new BinaryFileResponse($coverStorage->path($filename), public: false);
-        // A neutral download name, otherwise the browser would expose the slug.
-        // It cannot be left to the constructor either: that one names the
-        // download after the file on disk, which is the answer.
+        // A neutral download name: left to the constructor it would be the file on
+        // disk, which is the answer.
         $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, 'cover.jpg');
 
         return $response;
@@ -197,10 +176,8 @@ final class PlayController extends AbstractController
     }
 
     /**
-     * "I don't know", and the timeout the browser reports.
-     *
-     * Same endpoint for both: the server compares the elapsed time to the round
-     * duration to decide between Skipped and Failed, so the client cannot lie.
+     * "I don't know", and the timeout the browser reports — one endpoint, because
+     * the elapsed time decides between Skipped and Failed, not the client.
      */
     #[Route('/{session}/round/{number}/skip', name: 'skip', requirements: ['number' => '\d+'], methods: ['POST'])]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
@@ -219,11 +196,11 @@ final class PlayController extends AbstractController
     }
 
     /**
-     * The recap is the only screen that walks the whole graph — five rounds and
-     * their five games. MapEntity replaces the default lookup by the join query
-     * of the repository, which turns a dozen SELECTs into two.
+     * The only screen that walks the whole graph. MapEntity swaps the default
+     * lookup for the repository's join query, turning a dozen SELECTs into two.
+     *
+     * @return array<string, mixed>|Response
      */
-    /** @return array<string, mixed>|Response */
     #[Route('/{session}/result', name: 'result', methods: ['GET'])]
     #[Template('play/result.html.twig')]
     #[IsGranted(GameSessionVoter::PLAY, subject: 'session', statusCode: Response::HTTP_FORBIDDEN)]
@@ -245,12 +222,7 @@ final class PlayController extends AbstractController
         ];
     }
 
-    /**
-     * Round of the session bearing this number.
-     *
-     * Read from the already loaded collection rather than queried again, and a
-     * 404 when it does not exist: the URL is user supplied.
-     */
+    /** From the loaded collection, and a 404 otherwise: the URL is user supplied. */
     private function roundOf(GameSession $session, int $number): Round
     {
         return $session->round($number) ?? throw $this->createNotFoundException('Unknown round.');
@@ -272,7 +244,7 @@ final class PlayController extends AbstractController
     }
 
     /**
-     * Round statuses for the progress bar, without ever exposing the games.
+     * Round statuses for the progress bar, without exposing the games.
      *
      * @return list<array{number: int, status: string, label: string, current: bool}>
      */

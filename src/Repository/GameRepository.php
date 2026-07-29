@@ -22,23 +22,7 @@ class GameRepository extends ServiceEntityRepository
         parent::__construct($registry, Game::class);
     }
 
-    /** Number of games that own a cover, hence usable in a round. */
-    public function countPlayable(): int
-    {
-        return (int) $this->createQueryBuilder('g')
-            ->select('COUNT(g.id)')
-            ->andWhere('g.localImage IS NOT NULL')
-            ->getQuery()
-            ->getSingleScalarResult();
-    }
-
-    /**
-     * Catalogue counts for the admin dashboard, in a single aggregate.
-     *
-     * COUNT(g.localImage) counts the rows where the column is not null — SQL
-     * semantics, and the reason no CASE WHEN is needed to tell the playable
-     * games from the others.
-     */
+    /** COUNT(g.localImage) counts non-null rows, which is why no CASE WHEN is needed. */
     public function statistics(): CatalogueStatistics
     {
         /** @var array{total: int|string, playable: int|string} $row */
@@ -53,15 +37,15 @@ class GameRepository extends ServiceEntityRepository
     /**
      * One page of the admin catalogue, filters applied.
      *
-     * The two collections are joined and selected so that rendering a dozen
-     * cards does not fire two lazy loads per card. The filters, on the other
-     * hand, go through MEMBER OF rather than a condition on those joins: a
-     * WHERE on the joined alias would hydrate the collection with the matching
-     * row only, and a card filtered on "Action" would claim the game has no
-     * other genre. MEMBER OF is a subquery, so it never touches what is loaded.
+     * The collections are joined and selected so a dozen cards do not fire two
+     * lazy loads each. The filters go through MEMBER OF rather than a condition
+     * on those joins: a WHERE on the joined alias would hydrate the collection
+     * with the matching row alone, and a card filtered on "Action" would claim
+     * the game has no other genre. MEMBER OF is a subquery, so it never touches
+     * what is loaded.
      *
-     * Paginator, not a bare setMaxResults: with collections joined, LIMIT 12
-     * would cut through the joined rows and return fewer games than asked.
+     * Paginator and not a bare setMaxResults: with collections joined, LIMIT 12
+     * cuts through joined rows and returns fewer games than asked.
      *
      * @return Paginator<Game>
      */
@@ -100,14 +84,12 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /**
-     * How many rounds have been played on each of these games.
+     * How many rounds have been played on each of these games — a game with at
+     * least one cannot be deleted, its rows carry the history.
      *
-     * A game with at least one round cannot be deleted: its rows carry the
-     * history of finished sessions. Counting once for a whole page rather than
-     * asking per card is what keeps the list at two queries.
-     *
-     * The query reads Round while living in GameRepository because the question
-     * it answers is about games: "has this one been played yet".
+     * Counted once for a whole page rather than per card, which is what keeps
+     * the list at two queries. It reads Round while living here because the
+     * question it answers is about games.
      *
      * @param list<int> $ids
      *
@@ -129,8 +111,7 @@ class GameRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
 
-        // Pre-filled with zeros: a game nobody played has no row above, and the
-        // caller must still find its key.
+        // A game nobody played has no row above, and the caller still needs its key.
         $counts = array_fill_keys($ids, 0);
 
         foreach ($rows as $row) {
@@ -141,17 +122,14 @@ class GameRepository extends ServiceEntityRepository
     }
 
     /**
-     * Random pick of playable games, used to build the rounds of a session.
-     *
-     * The draw itself guarantees the absence of duplicates: one row can only come
-     * out once of a single SELECT.
+     * The draw itself rules out duplicates: one row comes out of a SELECT once.
      *
      * @return list<Game>
      */
     public function pickRandom(int $count): array
     {
-        // Native SQL: DQL has no RANDOM(), and shuffling in PHP would mean loading
-        // the whole table to keep five rows. ORDER BY RANDOM() is PostgreSQL syntax.
+        // Native SQL: DQL has no RANDOM(), and shuffling in PHP would load the
+        // whole table to keep five rows.
         $ids = $this->getEntityManager()->getConnection()
             ->executeQuery(
                 'SELECT id FROM game WHERE local_image IS NOT NULL ORDER BY RANDOM() LIMIT :count',

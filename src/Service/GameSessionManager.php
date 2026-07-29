@@ -18,15 +18,13 @@ use Psr\Clock\ClockInterface;
 /**
  * Orchestrates a game session: creation, round transitions, final score.
  *
- * Unlike the three calculators it relies on, this one does talk to Doctrine —
- * that is its job. It owns no rule of its own: every number it writes comes from
- * RevealCalculator, ScoreCalculator or AnswerValidator. Nothing here trusts a
- * value sent by the browser.
+ * The only class here that talks to Doctrine, and it owns no rule of its own —
+ * every number it writes comes from one of the three calculators, and nothing it
+ * reads comes from the browser.
  *
- * The clock is injected rather than read through new \DateTimeImmutable(): it is
- * the one input no test could otherwise control, and this whole class exists to
- * turn elapsed time into a score. With a MockClock, "twelve seconds have passed"
- * becomes a literal instead of a hope.
+ * The clock is injected, and the user is a parameter rather than something read
+ * from Security: both are what let this class be unit tested with no HTTP context
+ * and a MockClock, where "twelve seconds have passed" is a literal.
  */
 final readonly class GameSessionManager
 {
@@ -44,16 +42,10 @@ final readonly class GameSessionManager
     /**
      * Draws the games and creates the session with all of its rounds at once.
      *
-     * The user is a parameter and not something this class goes and reads from a
-     * Security service: the caller has it, and keeping it in the signature is
-     * what lets the tests run without an HTTP context. Same reasoning as the
-     * clock.
-     *
      * A logged in player wins over the HTTP session: their session carries no
      * sessionId, so it keeps working once the cookie is gone.
      *
-     * @param User|null $user           the player, null for a visitor with no account
-     * @param string    $guestSessionId HTTP session id, used only when $user is null
+     * @param string $guestSessionId used only when $user is null
      *
      * @throws NotEnoughGamesException when the catalogue cannot fill a session
      */
@@ -70,8 +62,8 @@ final readonly class GameSessionManager
             : GameSession::forUser($this->clock->now(), $user);
 
         foreach ($games as $index => $game) {
-            // Constructing the Round attaches it to the session; cascade: persist
-            // then saves the whole graph from the single persist() below.
+            // Constructing a Round attaches it to the session; cascade: persist
+            // saves the whole graph from the single persist() below.
             new Round($session, $game, $index + 1);
         }
 
@@ -81,7 +73,7 @@ final readonly class GameSessionManager
         return $session;
     }
 
-    /** Starts the clock of a round on its first display. Idempotent. */
+    /** Idempotent. */
     public function startRound(Round $round): void
     {
         if (null !== $round->startedAt) {
@@ -96,8 +88,8 @@ final readonly class GameSessionManager
      * Scores an answer against the server clock.
      *
      * A wrong answer costs nothing but the time it took to type: the score only
-     * ever depends on the number of tiles revealed. An answer arriving after the
-     * deadline closes the round as Failed, whatever it said.
+     * depends on the tiles revealed. An answer arriving after the deadline closes
+     * the round as Failed, whatever it said.
      *
      * @throws RoundAlreadyClosedException
      */
@@ -106,8 +98,6 @@ final readonly class GameSessionManager
         $now = $this->clock->now();
         $startedAt = $this->openRoundStart($round, $now);
         $revealedTiles = $this->revealCalculator->revealedTilesSince($startedAt, $now);
-
-        $round->recordAttempt($answer);
 
         if ($this->revealCalculator->isExpiredSince($startedAt, $now)) {
             $round->markExpired($revealedTiles, $now);
@@ -127,11 +117,10 @@ final readonly class GameSessionManager
     }
 
     /**
-     * "I don't know" button, and the timeout the browser reports.
+     * "I don't know", and the timeout the browser reports.
      *
-     * The client never says which one it is: the server compares the elapsed
-     * time to the round duration, so a player cannot claim to have given up
-     * early to hide a timeout.
+     * The client never says which one: the elapsed time decides, so a player
+     * cannot claim to have given up early to hide a timeout.
      *
      * @throws RoundAlreadyClosedException
      */
@@ -151,10 +140,8 @@ final readonly class GameSessionManager
     }
 
     /**
-     * Closes any round left open past its deadline, then the session itself.
-     *
-     * Called when a session is displayed again after the player closed their
-     * tab: the timer stopped with the browser, the server clock did not.
+     * Settles a session displayed again after the player closed their tab: the
+     * timer stopped with the browser, the server clock did not.
      */
     public function closeExpiredRounds(GameSession $session): void
     {
@@ -178,7 +165,7 @@ final readonly class GameSessionManager
         }
     }
 
-    /** Number of tiles a round shows right now, used to render the grid. */
+    /** Tiles a round shows right now, used to render the grid. */
     public function revealedTiles(Round $round): int
     {
         if (null === $round->startedAt) {
@@ -190,7 +177,6 @@ final readonly class GameSessionManager
             : $this->revealCalculator->revealedTilesSince($round->startedAt, $this->clock->now());
     }
 
-    /** Seconds left before the round expires, floored at zero. */
     public function remainingSeconds(Round $round): float
     {
         if (null === $round->startedAt) {
@@ -201,10 +187,10 @@ final readonly class GameSessionManager
     }
 
     /**
-     * Guards every submission and returns the start date as a non-null value.
+     * Guards every submission and returns a non-null start date.
      *
-     * A round that is displayed is always started, but a request could arrive
-     * before its GET (a replayed POST), so the clock is started here too.
+     * A displayed round is always started, but a replayed POST could arrive
+     * before its GET, so the clock is started here too.
      */
     private function openRoundStart(Round $round, \DateTimeImmutable $now): \DateTimeImmutable
     {

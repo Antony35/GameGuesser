@@ -7,15 +7,15 @@ namespace App\Service;
 use App\Config\GameRules;
 
 /**
- * Converts the time elapsed since a round started into a number of revealed tiles.
+ * Turns the time elapsed since a round started into a number of revealed tiles.
  *
- * This is the anti-cheat piece: the browser timer is only a display, the server
- * recomputes the count from Round::$startedAt before scoring an answer.
+ * The anti-cheat piece: the browser timer is a display, this recomputes the count
+ * from Round::$startedAt before any answer is scored.
  */
 final readonly class RevealCalculator
 {
     public function __construct(
-        public GameRules $rules,
+        private GameRules $rules,
     ) {
     }
 
@@ -26,11 +26,9 @@ final readonly class RevealCalculator
     }
 
     /**
-     * Number of tiles revealed after $elapsedSeconds, capped by the grid size.
-     *
      * The grace period is subtracted from the elapsed time, so an answer sent
-     * just before a tile appears is scored on the previous count: network latency
-     * always plays in the player's favour, never against them.
+     * just before a tile appears is scored on the previous count: latency plays
+     * in the player's favour, never against them.
      */
     public function revealedTiles(float $elapsedSeconds): int
     {
@@ -46,10 +44,10 @@ final readonly class RevealCalculator
     /**
      * Order in which the tiles fall, as a permutation of their indexes.
      *
-     * Derived from a seed instead of being drawn at random, so reloading a round
-     * shows the very same partial image: a player cannot hammer F5 to redraw the
-     * order until the interesting part of the cover shows up. The hash keeps it
-     * deterministic without touching the global mt_rand() state.
+     * Seeded rather than drawn at random, so reloading a round shows the very
+     * same partial image — hammering F5 until the interesting part of the cover
+     * shows up is not a strategy. The hash keeps it deterministic without
+     * touching the global mt_rand() state.
      *
      * @return list<int>
      */
@@ -62,19 +60,16 @@ final readonly class RevealCalculator
         return $tiles;
     }
 
-    /** True once the round can no longer be answered. */
     public function isExpired(float $elapsedSeconds): bool
     {
         return $elapsedSeconds - $this->rules->gracePeriod >= $this->rules->roundDuration;
     }
 
-    /** Tiles revealed between the round start and $now. */
     public function revealedTilesSince(\DateTimeImmutable $startedAt, \DateTimeImmutable $now): int
     {
         return $this->revealedTiles($this->elapsedSeconds($startedAt, $now));
     }
 
-    /** True once the round started at $startedAt can no longer be answered. */
     public function isExpiredSince(\DateTimeImmutable $startedAt, \DateTimeImmutable $now): bool
     {
         return $this->isExpired($this->elapsedSeconds($startedAt, $now));
@@ -87,13 +82,9 @@ final readonly class RevealCalculator
     }
 
     /**
-     * $now is always given by the caller: this service must not read the clock.
-     * Its only job is to turn two instants into a number, and a hidden call to
-     * new \DateTimeImmutable() would put an untestable input in the middle of it.
-     *
-     * The difference is built in integer microseconds. Subtracting two Unix
-     * timestamps read as floats loses the sub-second part the grace period is
-     * made of: at that magnitude a double has no digits left for it.
+     * Built in integer microseconds: subtracting two Unix timestamps read as
+     * floats loses the sub-second part the grace period is made of, a double
+     * having no digits left for it at that magnitude.
      */
     public function elapsedSeconds(\DateTimeImmutable $startedAt, \DateTimeImmutable $now): float
     {

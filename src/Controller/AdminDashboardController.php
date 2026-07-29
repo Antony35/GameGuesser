@@ -11,17 +11,12 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * The landing page of the admin section.
+ * The landing page of the admin section: two aggregate queries, each written
+ * where its entity lives, and nothing computed here.
  *
- * Two aggregate queries, both written where their entity lives, and nothing
- * computed here: the action hands two DTOs to the template. A count done in
- * PHP over a findAll() would load the whole catalogue to print a number.
- *
- * The dashboard deliberately says nothing about registered accounts: counting
- * them would take a UserRepository whose only method delegates to count([]),
- * and the project does not create a repository without a query of its own. What
- * it shows instead — players who finished a session — is the number that says
- * whether the game is being played.
+ * Nothing about registered accounts on purpose. Counting them would take a
+ * UserRepository whose only method delegates to count([]), and "players who
+ * finished a session" is the number that says whether the game is being played.
  */
 final class AdminDashboardController extends AbstractController
 {

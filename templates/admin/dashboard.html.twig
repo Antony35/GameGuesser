@@ -40,8 +40,7 @@
                 <p class="stat__label">joueurs inscrits qui en ont terminé une</p>
             </article>
             <article class="stat">
-                {# Rounded here because it is a display choice; the average itself
-                   is computed by the database, not by summing in PHP. #}
+                {# Rounded here, a display choice; the average comes from the database. #}
                 <p class="stat__value">{{ sessions.averageScore|round }}</p>
                 <p class="stat__label">score moyen</p>
             </article>

@@ -1,5 +1,4 @@
-{# attributes.defaults() and not a plain class="…": the caller may add its own
-   class, and the two are merged instead of one silently overriding the other. #}
+{# attributes.defaults() merges the caller's class instead of being overridden. #}
 <span{{ attributes.defaults({class: 'score-badge score-badge--' ~ this.tone}) }} style="--score-ratio: {{ this.ratio }}">
     <strong class="score-badge__value">{{ this.score }}</strong>
     <span class="score-badge__max">/ {{ this.max }}</span>

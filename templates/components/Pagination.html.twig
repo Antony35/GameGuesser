@@ -1,0 +1,14 @@
+{# Renders nothing on a single page: the callers no longer wrap it in an if. #}
+{% if this.pages > 1 %}
+    <nav class="pagination" aria-label="{{ this.label }}">
+        {% if this.page > 1 %}
+            <a class="btn btn--ghost" href="{{ path(this.route, this.routeParams|merge({page: this.page - 1})) }}">Précédent</a>
+        {% endif %}
+
+        <span class="pagination__state">Page {{ this.page }} / {{ this.pages }}</span>
+
+        {% if this.page < this.pages %}
+            <a class="btn btn--ghost" href="{{ path(this.route, this.routeParams|merge({page: this.page + 1})) }}">Suivant</a>
+        {% endif %}
+    </nav>
+{% endif %}

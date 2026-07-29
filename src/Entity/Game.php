@@ -14,22 +14,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\UniqueConstraint(name: 'uniq_game_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_game_rawg_id', columns: ['rawg_id'])]
-// On the slug and not on the title: the slug is what the unique index protects,
-// and two titles differing only by their punctuation collapse onto the same one.
-// Without this constraint the admin form would answer a duplicate with a 500
-// from PostgreSQL instead of a message under the field. GameFormType maps the
-// violation back to the title, the only field the admin actually types.
+// On the slug and not the title: two titles differing only by punctuation
+// collapse onto the same slug, which is what the unique index protects.
+// GameFormType maps the violation back to the title, the field an admin types.
 #[UniqueEntity(fields: ['slug'], message: 'Un jeu portant ce titre existe déjà.')]
 final class Game
 {
-    /**
-     * What a valid game is, stated once.
-     *
-     * Same reasoning as the account policy living on User: the RAWG import has
-     * to leave out an aberrant release year before it ever reaches the
-     * validator, and reading these is what stops it from restating 1970 on its
-     * own — the web form and the importer cannot drift apart on what a game is.
-     */
+    /** What a valid game is, stated once for the web form and the importer. */
     public const int TITLE_MAX_LENGTH = 255;
     public const int RELEASE_YEAR_MIN = 1970;
     public const int RELEASE_YEAR_MAX = 2100;
@@ -39,10 +30,7 @@ final class Game
     #[ORM\Column]
     public private(set) ?int $id = null;
 
-    /**
-     * Cover file name inside %app.covers_dir%. A game without a cover cannot be
-     * played, so the random pick filters those out.
-     */
+    /** Cover file name inside %app.covers_dir%. */
     #[ORM\Column(length: 255, nullable: true)]
     public ?string $localImage = null;
 
@@ -56,11 +44,11 @@ final class Game
     public ?int $releaseYear = null;
 
     /** @var Collection<int, Genre> */
-    #[ORM\ManyToMany(targetEntity: Genre::class, inversedBy: 'games')]
+    #[ORM\ManyToMany(targetEntity: Genre::class)]
     public private(set) Collection $genres;
 
     /** @var Collection<int, Platform> */
-    #[ORM\ManyToMany(targetEntity: Platform::class, inversedBy: 'games')]
+    #[ORM\ManyToMany(targetEntity: Platform::class)]
     public private(set) Collection $platforms;
 
     public function __construct(
@@ -82,13 +70,10 @@ final class Game
     }
 
     /**
-     * The adder/remover pairs are what let the admin form write the two
-     * collections without a setter.
-     *
-     * PropertyAccess refuses to assign a `private(set)` property, and rightly
-     * so. Given a collection and a matching add/remove pair, it stops looking
-     * for a setter and applies the difference through these instead — which is
-     * also the only way Doctrine sees an addition and a removal as such.
+     * The four methods below are what let the admin form write two `private(set)`
+     * collections: PropertyAccess refuses to assign one, but given an add/remove
+     * pair it applies the difference through them — which is also the only way
+     * Doctrine sees an addition and a removal as such.
      */
     public function addGenre(Genre $genre): void
     {
@@ -114,12 +99,7 @@ final class Game
         $this->platforms->removeElement($platform);
     }
 
-    /**
-     * A game without a cover cannot be guessed, so the random pick leaves it out.
-     *
-     * A PHP 8.4 virtual property: no ORM attribute, so Doctrine ignores it and
-     * the value is derived on every read rather than stored and kept in sync.
-     */
+    /** A game without a cover cannot be guessed, so the draw leaves it out. */
     public bool $playable {
         get => null !== $this->localImage;
     }

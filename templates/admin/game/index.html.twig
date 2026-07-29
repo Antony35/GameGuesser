@@ -3,9 +3,8 @@
 {% block admin_title %}Catalogue{% endblock %}
 
 {% block admin_body %}
-    {# Carried through the pagination links so a filtered list stays filtered
-       from one page to the next. A null value is dropped by the URL generator,
-       so no empty ?genre= ends up in the address bar. #}
+    {# Carried through the pagination links so a filtered list stays filtered. A
+       null is dropped by the URL generator, so no empty ?genre= is emitted. #}
     {% set filters = {
         q: search,
         genre: selected_genre ? selected_genre.id : null,
@@ -13,13 +12,9 @@
     } %}
 
     <div class="admin__toolbar">
-        {# method="get": filtering reads, it does not write. The browser builds
-           the query string itself, no CSRF token is involved, and the resulting
-           URL can be bookmarked.
-
-           The Stimulus controller submits it on its own, a moment after the last
-           keystroke. It filters nothing itself: a browser-side filter would only
-           reach the games of the current page. #}
+        {# GET: filtering reads, so the URL can be bookmarked and no CSRF token is
+           involved. The Stimulus controller only submits it after a debounce — a
+           browser-side filter would only ever see the games of this page. #}
         <form method="get" action="{{ path('app_admin_game_index') }}" class="filters"
               data-controller="catalog-filter">
             <p class="filters__field">
@@ -55,9 +50,7 @@
             </p>
 
             <p class="filters__actions">
-                {# Kept, and not hidden when the controller is running: without
-                   JavaScript this button is the only way to filter, and it costs
-                   nothing to leave it there. #}
+                {# Kept: without JavaScript it is the only way to filter. #}
                 <button type="submit" class="btn">Filtrer</button>
                 {% if search or selected_genre or selected_platform %}
                     <a class="btn btn--ghost" href="{{ path('app_admin_game_index') }}">Réinitialiser</a>
@@ -78,8 +71,8 @@
             {% endif %}
         </p>
     {% else %}
-        {# The view mode is a class on the grid and nothing else: GameCard renders
-           the same markup either way, so the switch never involves the server. #}
+        {# The view mode is a class on the grid: GameCard renders the same markup
+           either way, so the switch never involves the server. #}
         <div data-controller="view-mode">
             <div class="admin__results">
                 <p class="admin__count">{{ total }} jeu{{ total > 1 ? 'x' : '' }}</p>
@@ -102,25 +95,13 @@
 
             <div class="game-grid" data-view-mode-target="grid">
                 {% for game in games %}
-                    {# The count comes from the page-wide query, so the card never
-                       goes looking for it itself. #}
                     <twig:GameCard :game="game" :playCount="round_counts[game.id]" />
                 {% endfor %}
             </div>
 
-            {% if pages > 1 %}
-                <nav class="pagination" aria-label="Pages du catalogue">
-                    {% if page > 1 %}
-                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page - 1})) }}">Précédent</a>
-                    {% endif %}
-
-                    <span class="pagination__state">Page {{ page }} / {{ pages }}</span>
-
-                    {% if page < pages %}
-                        <a class="btn btn--ghost" href="{{ path('app_admin_game_index', filters|merge({page: page + 1})) }}">Suivant</a>
-                    {% endif %}
-                </nav>
-            {% endif %}
+            <twig:Pagination :page="page" :total="total" :perPage="per_page"
+                             route="app_admin_game_index" :routeParams="filters"
+                             label="Pages du catalogue" />
         </div>
     {% endif %}
 {% endblock %}

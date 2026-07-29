@@ -18,12 +18,10 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 /**
  * Creates the first administrator, or promotes an existing account.
  *
- * There is no way to become an admin from the web interface, and that is the
- * point: the role is granted from a shell on the server, by someone who already
- * has access to it.
- *
- * The password is asked for on a hidden prompt rather than taken as an argument,
- * so it does not end up in the shell history.
+ * There is no way to become an admin from the web, and that is the point: the
+ * role is granted from a shell by someone who already has access to the server.
+ * The password is prompted for rather than passed, so it stays out of the shell
+ * history.
  */
 #[AsCommand(
     name: 'app:create-admin',
@@ -44,7 +42,11 @@ final class CreateAdminCommand
         string $email,
         #[Argument(description: 'Nickname shown on the leaderboard')]
         ?string $nickname = null,
+        // SensitiveParameter: without it, any exception thrown below would print
+        // the password in its stack trace, and the whole point of the hidden
+        // prompt is that it never gets written down.
         #[Option(description: 'Password, prompted for when omitted')]
+        #[\SensitiveParameter]
         ?string $password = null,
     ): int {
         $repository = $this->entityManager->getRepository(User::class);
@@ -76,8 +78,8 @@ final class CreateAdminCommand
         $user = new User($email, $nickname);
         $user->promoteToAdmin();
 
-        // The entity carries the account policy, so validating it here means the
-        // console cannot create an account the registration form would refuse.
+        // The entity carries the account policy, so the console cannot create an
+        // account the registration form would refuse.
         $errors = array_map(
             static fn (ConstraintViolationInterface $violation): string => \sprintf(
                 '%s : %s',
@@ -87,14 +89,12 @@ final class CreateAdminCommand
             iterator_to_array($this->validator->validate($user)),
         );
 
-        // The password never reaches the entity, so its own rule is checked here.
+        // The password never reaches the entity, so its rule is checked here.
         if (mb_strlen($password) < User::PASSWORD_MIN_LENGTH) {
             $errors[] = \sprintf('password : le mot de passe fait au moins %d caractères.', User::PASSWORD_MIN_LENGTH);
         }
 
         if ([] !== $errors) {
-            // One block rather than one per violation: SymfonyStyle::error takes
-            // a list and frames it as a single message.
             $io->error($errors);
 
             return Command::INVALID;

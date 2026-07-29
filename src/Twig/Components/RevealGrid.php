@@ -10,9 +10,8 @@ use Symfony\UX\TwigComponent\Attribute\AsTwigComponent;
 /**
  * The grid of tiles laid over a cover.
  *
- * No prop at all: how many tiles the grid holds is a rule of the game, so it is
- * read from GameRules rather than handed over by whoever renders it. A caller
- * cannot draw a 4x4 grid by mistake.
+ * No prop: how many tiles it holds is a rule, read from GameRules rather than
+ * handed over, so no caller can draw a 4x4 grid by mistake.
  */
 #[AsTwigComponent]
 final class RevealGrid

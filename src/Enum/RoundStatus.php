@@ -7,9 +7,8 @@ namespace App\Enum;
 /**
  * Lifecycle of a single round.
  *
- * Failed and Skipped are both worth zero point but are not the same event: one
- * is the timer running out, the other the player giving up. A boolean could not
- * tell them apart, and the distinction feeds the end of session recap.
+ * Failed and Skipped are both worth zero but are not the same event: one is the
+ * timer running out, the other the player giving up. The recap tells them apart.
  */
 enum RoundStatus: string
 {
@@ -19,7 +18,6 @@ enum RoundStatus: string
     case Failed = 'failed';
     case Skipped = 'skipped';
 
-    /** True once the round is closed and can no longer be answered. */
     public function isOver(): bool
     {
         return match ($this) {
@@ -28,7 +26,6 @@ enum RoundStatus: string
         };
     }
 
-    /** User facing wording, hence in French. */
     public function label(): string
     {
         return match ($this) {
