@@ -286,6 +286,14 @@ Le classement lit `totalScore` et non la somme des manches : `GameSession::finis
   boucle vit dans le service, la commande ne compte pas les pages. Le `page_size` reste
   constant d'une page à l'autre : RAWG pagine par offset, donc rétrécir la dernière page
   décalerait tout ce qui suit.
+- **`--limit` compte les jeux créés, pas les résultats parcourus**, et la boucle est bornée par
+  `GameImportService::MAX_PAGES` (10, soit 400 résultats au plus). Un jeu déjà connu ne
+  consomme donc plus le quota : la boucle passe à la page suivante jusqu'à en avoir assez.
+  Compter les résultats examinés rendait l'import stérile dès que le catalogue contenait les
+  premières pages de RAWG — l'ordre (`-added`) est stable et chaque exécution repart de la
+  page 1, si bien que le panel web, plafonné à 40, ne pouvait plus rien importer passé 40
+  jeux. Le plafond de pages est ce qui paie la règle : sans lui, une commande réclamant des
+  jeux que RAWG n'a plus paginerait jusqu'au bout de l'API.
 - **Panel admin web** : `/admin/import` (`RawgImportType`) construit le *même*
   `RawgImportInput` et lit le *même* `ImportResult`. Aucune règle d'import n'existe deux
   fois. Seule différence, portée par un **groupe de validation** `web` : 40 jeux maximum par

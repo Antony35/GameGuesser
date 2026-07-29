@@ -224,6 +224,50 @@ final class GameImportServiceTest extends DatabaseTestCase
         self::assertSame(2, $result->created);
     }
 
+    /**
+     * The limit counts creations, and a known game does not eat into it.
+     *
+     * This is the bug the rule was written for: a catalogue holding RAWG's first
+     * results filled its whole order with games it already had, reported "40
+     * already known", and imported nothing — on every single run, since the
+     * ordering is stable and every run restarts on page 1.
+     */
+    public function testAKnownGameDoesNotUseUpTheLimit(): void
+    {
+        $this->existingGame('one', 'One', rawgId: 1);
+
+        $result = $this->importer([
+            self::page([self::rawgGame(1, 'one', 'One')], hasNext: true),
+            self::page([self::rawgGame(2, 'two', 'Two')], hasNext: false),
+        ])->import($this->input(limit: 1));
+
+        self::assertSame(1, $result->created);
+        self::assertSame(1, $result->duplicates);
+        self::assertNotNull($this->game('two'));
+    }
+
+    /**
+     * The ceiling that pays for the rule above: an order RAWG cannot fill would
+     * otherwise page on until the API runs out, hundreds of calls later.
+     */
+    public function testTheRunStopsAtThePageCeilingRatherThanPagingForever(): void
+    {
+        $this->existingGame('one', 'One', rawgId: 1);
+
+        // Ten pages offering nothing new, and not one more: MockHttpClient throws
+        // when asked for a response it was not handed, so an eleventh call fails
+        // this test instead of passing unnoticed.
+        $pages = array_map(
+            static fn (): MockResponse => self::page([self::rawgGame(1, 'one', 'One')], hasNext: true),
+            range(1, 10),
+        );
+
+        $result = $this->importer($pages)->import($this->input(limit: 5));
+
+        self::assertSame(0, $result->created);
+        self::assertSame(10, $result->examined);
+    }
+
     /** And it stops on the limit, mid-page, rather than importing the whole page. */
     public function testTheLimitStopsTheImportInsideAPage(): void
     {

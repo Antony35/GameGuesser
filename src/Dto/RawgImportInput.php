@@ -31,8 +31,8 @@ final class RawgImportInput
     #[Assert\LessThanOrEqual(
         value: self::WEB_MAX_LIMIT,
         // The console validates the Default group alone, so it may ask for more.
-        groups: ['web'],
         message: 'Depuis le panel, {{ compared_value }} jeux au maximum par import. Utilise la commande console au-delà.',
+        groups: ['web'],
     )]
     public int $limit = self::DEFAULT_LIMIT;
 

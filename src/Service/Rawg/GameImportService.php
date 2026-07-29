@@ -31,6 +31,13 @@ final class GameImportService
     /** Extensions a cover file may carry, anything else falls back to jpg. */
     private const array COVER_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
+    /**
+     * How many RAWG pages one run may walk. Since a known game no longer counts
+     * against the limit, an order for twenty games the API cannot supply would
+     * page on until RAWG runs out — hundreds of calls.
+     */
+    private const int MAX_PAGES = 10;
+
     /** @var array<class-string, array<int, Genre|Platform>> Keyed by class then RAWG id, reset on every run. */
     private array $referenceCache = [];
 
@@ -47,11 +54,16 @@ final class GameImportService
     }
 
     /**
-     * Imports at most $input->limit games and reports what happened to each.
+     * Imports up to $input->limit games RAWG holds and this catalogue does not.
+     *
+     * The limit counts creations, not results walked past: a catalogue already
+     * holding RAWG's first page would otherwise fill its whole order with games
+     * it has, and import nothing, forever.
      *
      * $onProgress is a callable and not a dispatched event: the only subscriber
      * this will ever have is a ProgressBar, and a callback keeps the Console
-     * component out of a service the web also calls.
+     * component out of a service the web also calls. It fires on a creation, so
+     * a caller can size a bar on the limit.
      *
      * @param callable(string): void|null $onProgress
      *
@@ -72,28 +84,26 @@ final class GameImportService
         $platformId = $this->resolveFilter($input->platform, 'Plateforme', $this->client->platforms(...))?->id;
 
         $result = new ImportResult();
-        $page = 1;
 
-        while ($result->examined < $input->limit) {
+        for ($page = 1; $page <= self::MAX_PAGES; ++$page) {
             $payload = $this->client->searchGames($genre, $platformId, $page);
 
             foreach ($payload['results'] as $row) {
-                if ($result->examined >= $input->limit) {
-                    break;
-                }
-
+                $before = $result->created;
                 $this->importOne($row, $result);
 
-                if (null !== $onProgress) {
+                if (null !== $onProgress && $result->created > $before) {
                     $onProgress(\is_string($row['name'] ?? null) ? $row['name'] : '');
+                }
+
+                if ($result->created >= $input->limit) {
+                    break 2;
                 }
             }
 
             if (!$payload['hasNextPage'] || [] === $payload['results']) {
                 break;
             }
-
-            ++$page;
         }
 
         // One flush for the run: every game was validated before being persisted,

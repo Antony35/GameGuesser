@@ -25,7 +25,7 @@ final class ImportResult
     /** @var list<string> Human-readable reasons, shown as-is to the admin. */
     public private(set) array $errors = [];
 
-    /** Everything RAWG handed over, which is what --limit actually bounds. */
+    /** Everything RAWG handed over, whether it reached the catalogue or not. */
     public int $examined {
         get => $this->created + $this->duplicates + $this->rejected;
     }

@@ -9,10 +9,7 @@ entière et la manche ne vaut plus rien. Cinq manches par partie, un classement 
 Projet d'apprentissage Symfony 8.1 / PHP 8.4, dont l'architecture est l'objet autant que le
 jeu lui-même.
 
-<!-- Capture d'écran à déposer ici :
-     ![Une manche à mi-révélation](docs/screenshot.png)
-     Prise sur /play/{id}/round/1 vers la douzième case, panneau de droite visible. -->
-
+![img.png](docs/screenshot.png)
 ---
 
 ## Démarrer

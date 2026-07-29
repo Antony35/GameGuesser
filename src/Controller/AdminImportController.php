@@ -64,7 +64,7 @@ final class AdminImportController extends AbstractController
             $input = $form->getData();
 
             try {
-                $this->report($this->importer->import($input));
+                $this->report($this->importer->import($input), $input->limit);
 
                 return $this->redirectToRoute('app_admin_game_index');
             } catch (RawgUnavailableException|UnknownRawgFilterException $exception) {
@@ -81,7 +81,7 @@ final class AdminImportController extends AbstractController
     }
 
     /** Rejections are worth showing, not worth flooding: the counts carry the volume. */
-    private function report(ImportResult $result): void
+    private function report(ImportResult $result, int $requested): void
     {
         if (0 === $result->examined) {
             $this->addFlash('error', 'RAWG n’a renvoyé aucun résultat pour ces filtres.');
@@ -95,6 +95,18 @@ final class AdminImportController extends AbstractController
             $result->duplicates,
             $result->rejected,
         ));
+
+        // A short run is not a failure but it is not the ordinary case either:
+        // said plainly, it tells the admin to reach for a filter rather than to
+        // submit the same form again.
+        if ($result->created < $requested) {
+            $this->addFlash('warning', \sprintf(
+                'Sur les %d jeux demandés, %d seulement étaient nouveaux : le catalogue connaît déjà le reste des %d résultats parcourus. Un filtre par genre ou par plateforme ouvrira d’autres pages.',
+                $requested,
+                $result->created,
+                $result->examined,
+            ));
+        }
 
         foreach (\array_slice($result->errors, 0, self::MAX_REPORTED_ERRORS) as $error) {
             $this->addFlash('error', $error);
