@@ -18,6 +18,7 @@ final readonly class CoverStorage
     public function __construct(
         #[Autowire('%app.covers_dir%')] private string $directory,
         private Filesystem $filesystem = new Filesystem(),
+        private CoverResizer $resizer = new CoverResizer(),
     ) {
     }
 
@@ -31,9 +32,12 @@ final readonly class CoverStorage
         return is_file($this->path($filename));
     }
 
+    /**
+     * Downloads and admin uploads both land here, so neither can skip the resize.
+     */
     public function write(string $filename, string $contents): void
     {
-        $this->filesystem->dumpFile($this->path($filename), $contents);
+        $this->filesystem->dumpFile($this->path($filename), $this->resizer->shrink($contents));
     }
 
     public function remove(string $filename): void
