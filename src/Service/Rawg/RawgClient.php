@@ -7,6 +7,7 @@ namespace App\Service\Rawg;
 use App\Dto\RawgReference;
 use App\Exception\RawgUnavailableException;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
@@ -19,8 +20,8 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * with them.
  *
  * The API key appears nowhere below — the `rawg.client` scoped client of
- * framework.yaml carries it. The wiring is the parameter name itself: renaming
- * $rawgClient would silently hand this class the generic client.
+ * framework.yaml carries it. #[Target] names that client explicitly: a typo
+ * there fails at container build instead of handing over the generic client.
  */
 final readonly class RawgClient
 {
@@ -41,6 +42,7 @@ final readonly class RawgClient
     private const int REFERENCE_MAX_PAGES = 5;
 
     public function __construct(
+        #[Target('rawg.client')]
         private HttpClientInterface $rawgClient,
         private CacheInterface $cache,
         private LoggerInterface $logger,
