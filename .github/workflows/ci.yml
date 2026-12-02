@@ -13,10 +13,11 @@ on:
 permissions:
   contents: read
 
-# A newer push on the same branch cancels the run it makes obsolete.
+# A newer push on a PR cancels the run it makes obsolete. On main the runs queue up
+# instead: cancelling one could stop a deploy halfway through.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PHP_VERSION: '8.5' # same as production (alwaysdata)
