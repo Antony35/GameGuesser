@@ -1,0 +1,27 @@
+# Paths rsync never sends to production (see the deploy job in .github/workflows/ci.yml).
+# An excluded path is also never deleted on the server: .env.local and var/ live there only.
+
+# Lives on the server only
+/.env.local
+/.env.*.local
+/var/
+
+# Repository and CI
+/.git/
+/.github/
+/.deployignore
+/renovate.json
+
+# Development and tests
+/tests/
+/docs/
+/.env.test
+/compose.yaml
+/compose.override.yaml
+/phpunit.dist.xml
+/.phpunit.cache/
+/phpstan.dist.neon
+/.php-cs-fixer.dist.php
+/.php-cs-fixer.cache
+/.editorconfig
+/README.md

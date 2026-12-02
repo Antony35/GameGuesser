@@ -164,6 +164,18 @@ annulée en `tearDown()`, sans dépendance supplémentaire.
 
 ---
 
+## CI et déploiement
+
+Chaque PR et chaque push sur `main` lancent l'audit de sécurité, PHPUnit, PHPStan et PHP-CS-Fixer
+([`ci.yml`](.github/workflows/ci.yml)). Un merge sur `main` dont tous les contrôles sont verts est
+déployé sur <https://gameguesser.alwaysdata.net> : build de production dans GitHub, `rsync` vers le
+serveur, puis `cache:clear` et migrations par SSH.
+
+Le serveur garde seul son `.env.local` (secrets) et son `var/` (jaquettes, logs) : ils ne sont jamais
+envoyés ni effacés ([`.deployignore`](.deployignore)).
+
+---
+
 ## Aller plus loin
 
 - [`docs/SPEC.md`](docs/SPEC.md) — le cahier des charges : mécanique détaillée, modèle de

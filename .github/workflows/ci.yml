@@ -87,3 +87,62 @@ jobs:
 
       - name: PHP-CS-Fixer
         run: vendor/bin/php-cs-fixer check --diff
+
+  deploy:
+    name: Deploy to alwaysdata
+    needs: [security, quality]
+    # Only a push to main deploys: never a PR, a manual run or the weekly audit.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://gameguesser.alwaysdata.net
+    # Two merges in a row deploy one after the other; a deploy is never cut in half.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+
+    env:
+      APP_ENV: prod
+      APP_DEBUG: '0'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+
+      - name: Install production dependencies
+        run: composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress
+
+      - name: Compile assets
+        run: php bin/console asset-map:compile
+
+      # Secrets go through environment variables, never straight into the script,
+      # so their content can never be read as shell code.
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
+            "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
+
+      # var/cache is not sent: it holds absolute paths of this runner. The server builds its own.
+      - name: Upload the release
+        run: rsync --archive --compress --delete --exclude-from=.deployignore ./ production:www/
+
+      - name: Clear the cache and migrate the database
+        run: ssh production 'cd www && php bin/console cache:clear && php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration'
+
+      - name: Smoke test
+        run: curl --fail --silent --show-error --output /dev/null https://gameguesser.alwaysdata.net/
