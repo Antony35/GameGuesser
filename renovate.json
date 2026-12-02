@@ -15,6 +15,12 @@
       "description": "One PR for all GitHub Actions.",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions"
+    },
+    {
+      "description": "PostgreSQL follows production (16): its major version is changed by hand, never by a PR.",
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

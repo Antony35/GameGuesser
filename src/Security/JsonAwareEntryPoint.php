@@ -15,10 +15,10 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 /**
  * Answers "please authenticate" in the language the caller asked for.
  *
- * Fixes the debt batch 4 introduced. A failed CSRF token on a play route raises
- * an AuthenticationException, and the form_login entry point turns any of those
- * into a redirect to /login. reveal_controller.js posts with fetch(), follows
- * the redirect, gets the login page with a 200, and dies on response.json().
+ * The form_login entry point turns every demand to authenticate into a redirect
+ * to /login. reveal_controller.js posts with fetch(): it would follow the
+ * redirect, get the login page with a 200, and die on response.json(). A bad
+ * CSRF token no longer comes through here: Symfony 8.2 answers it with a 403.
  *
  * The request says which one it wants: a browser navigating sends Accept:
  * text/html, our fetch() sends Accept: application/json. The redirect is still

@@ -59,7 +59,7 @@ class GameRepository extends ServiceEntityRepository
         $builder = $this->createQueryBuilder('g')
             ->leftJoin('g.genres', 'genre')->addSelect('genre')
             ->leftJoin('g.platforms', 'platform')->addSelect('platform')
-            ->orderBy('g.title', 'ASC');
+            ->orderBy('g.title', \SortDirection::Ascending);
 
         if (null !== $genre) {
             $builder->andWhere(':genre MEMBER OF g.genres')->setParameter('genre', $genre);
