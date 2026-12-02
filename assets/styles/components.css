@@ -291,6 +291,38 @@
     font-size: 0.75rem;
     cursor: help;
 }
+
+@media (max-width: 600px) {
+    /* One card per row here: a 2/3 cover would fill the screen on its own. */
+    .game-grid:not(.game-grid--list) .game-card__cover {
+        aspect-ratio: 16 / 9;
+    }
+
+    /* Too narrow for one line per game: the actions go under the title. */
+    .game-grid--list .game-card {
+        flex-wrap: wrap;
+        gap: 0.4rem 0.75rem;
+    }
+
+    .game-grid--list .game-card__body {
+        flex: 1 1 0;
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .game-grid--list .game-card__title {
+        max-width: 100%;
+    }
+
+    .game-grid--list .game-card__tags {
+        display: none;
+    }
+
+    .game-grid--list .game-card__actions {
+        width: 100%;
+    }
+}
+
 /* Error pages. Here and not in a page sheet: an error template loads no
    stylesheet of its own — that is the whole point, since the page it replaces
    may be any of them. */

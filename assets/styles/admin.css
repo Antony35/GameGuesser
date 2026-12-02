@@ -264,3 +264,19 @@
 .admin-form > form > div {
     margin-bottom: 1rem;
 }
+
+@media (max-width: 600px) {
+    /* One control per line, all the same width. */
+    .admin__toolbar > *,
+    .filters__field {
+        width: 100%;
+    }
+
+    .filters__actions {
+        flex: 1;
+    }
+
+    .filters__actions .btn {
+        flex: 1;
+    }
+}

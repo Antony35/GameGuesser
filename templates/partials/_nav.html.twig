@@ -5,7 +5,13 @@
             <span class="brand__name">Game<strong>Guesser</strong></span>
         </a>
 
-        <ul class="site-nav__links">
+        {# Narrow screens only. A native popover: the browser opens it, closes it on
+           an outside tap or Escape, and tells screen readers, without any JS. #}
+        <button type="button" class="site-nav__toggle" popovertarget="site-menu" aria-label="Menu">
+            <span class="site-nav__toggle-icon" aria-hidden="true"></span>
+        </button>
+
+        <ul id="site-menu" class="site-nav__links" popover>
             <li><a href="{{ path('app_home') }}">Accueil</a></li>
             <li><a href="{{ path('app_leaderboard') }}">Classement</a></li>
 
@@ -16,7 +22,7 @@
                 {% if is_granted('ROLE_ADMIN') %}
                     <li><a href="{{ path('app_admin_dashboard') }}">Admin</a></li>
                 {% endif %}
-                <li><a href="{{ path('app_profile') }}">{{ app.user.nickname }}</a></li>
+                <li><a class="site-nav__profile" href="{{ path('app_profile') }}">{{ app.user.nickname }}</a></li>
                 <li>
                     <form method="post" action="{{ path('app_logout') }}" class="site-nav__logout">
                         <twig:CsrfField tokenId="logout" />

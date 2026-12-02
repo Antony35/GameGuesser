@@ -148,7 +148,10 @@ export default class extends Controller {
         this.nextTarget.href = payload.nextUrl;
         this.nextTarget.textContent = payload.sessionOver ? 'Voir le résultat' : 'Manche suivante';
         this.outcomeTarget.hidden = false;
-        this.nextTarget.focus();
+        // The default scroll centres the button, which on a phone pushes the cover
+        // just revealed off the screen. Scroll only as far as needed instead.
+        this.nextTarget.focus({ preventScroll: true });
+        this.outcomeTarget.scrollIntoView({ block: 'nearest' });
     }
 
     /* Draws the state matching a number of revealed tiles. */

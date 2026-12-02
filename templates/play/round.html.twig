@@ -56,9 +56,11 @@
             </div>
 
             <p class="timer__legend" aria-live="off">
-                <span data-reveal-target="clock">{{ remaining_seconds|round(0, 'floor') }}</span>&nbsp;s ·
-                <span data-reveal-target="tileCount">{{ revealed_tiles }}</span>/{{ tiles }} cases<br>
-                <strong data-reveal-target="potential">{{ potential_score }}</strong> pts en jeu
+                <span>
+                    <span data-reveal-target="clock">{{ remaining_seconds|round(0, 'floor') }}</span>&nbsp;s ·
+                    <span data-reveal-target="tileCount">{{ revealed_tiles }}</span>/{{ tiles }} cases
+                </span>
+                <span><strong data-reveal-target="potential">{{ potential_score }}</strong> pts en jeu</span>
             </p>
 
             <form class="answer"
