@@ -19,11 +19,13 @@
 }
 
 .site-nav {
+    --nav-height: 64px;
+
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    min-height: 64px;
+    min-height: var(--nav-height);
 }
 
 .brand {
@@ -39,12 +41,20 @@
 .brand__icon { font-size: 1.3rem; }
 .brand strong { color: var(--color-accent-bright); }
 
+/* The list is a popover for the narrow screens, see the query at the end. Here
+   it is always shown, so the browser's popover box has to be undone. */
 .site-nav__links {
+    position: static;
     display: flex;
     align-items: center;
     gap: 1.5rem;
+    width: auto;
     margin: 0;
     padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    overflow: visible;
     list-style: none;
     font-size: 0.95rem;
     font-weight: 500;
@@ -58,6 +68,15 @@
 .site-nav__links a.site-nav__cta:hover {
     color: #fff;
     padding-block: 0.4rem;
+}
+
+/* A long nickname is cut short rather than pushing the other links out. */
+.site-nav__profile {
+    display: block;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Logout is a POST form; the button has to read as one of the nav links. */
@@ -77,6 +96,68 @@
 }
 
 .site-nav__link-button:hover { color: var(--color-text); }
+
+.site-nav__toggle {
+    display: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -0.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    cursor: pointer;
+}
+
+/* Three bars, the outer two being shadows of the middle one. */
+.site-nav__toggle-icon {
+    width: 22px;
+    height: 2px;
+    background: currentcolor;
+    box-shadow: 0 -7px currentcolor, 0 7px currentcolor;
+}
+
+@media (max-width: 760px) {
+    .site-nav__toggle { display: grid; }
+
+    .site-nav__links {
+        position: fixed;
+        inset: var(--nav-height) 0 auto;
+        width: 100%;
+        max-height: calc(100dvh - var(--nav-height));
+        padding: 0.5rem 1.25rem 1.25rem;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+        box-shadow: var(--shadow);
+        overflow: auto;
+        font-size: 1.05rem;
+    }
+
+    .site-nav__links:not(:popover-open) { display: none; }
+
+    .site-nav__links:popover-open {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+    }
+
+    /* The whole row is the target, not just the word. */
+    .site-nav__links a:not(.site-nav__cta),
+    .site-nav__link-button {
+        display: block;
+        width: 100%;
+        padding-block: 0.75rem;
+        max-width: none;
+        text-align: left;
+    }
+
+    .site-nav__links a.site-nav__cta {
+        width: 100%;
+        margin-top: 0.5rem;
+        padding-block: 0.7rem;
+    }
+}
 
 /* Main */
 

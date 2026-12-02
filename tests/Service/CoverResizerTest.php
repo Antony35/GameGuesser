@@ -22,7 +22,7 @@ final class CoverResizerTest extends TestCase
         $info = getimagesizefromstring($output);
         self::assertNotFalse($info);
         self::assertSame(CoverResizer::MAX_WIDTH, $info[0]);
-        self::assertSame(720, $info[1], 'the aspect ratio is kept');
+        self::assertSame(576, $info[1], 'the aspect ratio is kept');
         self::assertSame(\IMAGETYPE_JPEG, $info[2]);
     }
 

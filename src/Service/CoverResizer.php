@@ -8,8 +8,9 @@ namespace App\Service;
  * Shrinks a cover wider than MAX_WIDTH before it is stored.
  *
  * RAWG serves backgrounds up to 4K, around 1 MB each: kept as they are, forty
- * covers alone would fill the disk of a small host. The reveal grid never shows
- * them wider than MAX_WIDTH, so the extra pixels only cost space.
+ * covers alone would fill the disk of a small host. At MAX_WIDTH one weighs about
+ * 80 KB, so two hundred fit in 16 MB, and a 16:9 cover is still 576 px tall for a
+ * reveal grid that never exceeds 620.
  *
  * The output keeps the input's format, because the stored filename already
  * carries its extension. Anything this class cannot decode or re-encode is
@@ -17,8 +18,8 @@ namespace App\Service;
  */
 final readonly class CoverResizer
 {
-    public const int MAX_WIDTH = 1280;
-    private const int JPEG_QUALITY = 82;
+    public const int MAX_WIDTH = 1024;
+    private const int JPEG_QUALITY = 78;
     private const int WEBP_QUALITY = 80;
     private const int PNG_COMPRESSION = 9;
 

@@ -107,6 +107,10 @@ body:has(.round) .site-main {
 }
 
 .timer__legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.75rem;
     margin: 0;
     color: var(--color-text-muted);
     font-size: 0.9rem;
@@ -222,22 +226,46 @@ body:has(.round) .site-main {
 }
 
 /*
- * Narrow screens: the columns stack. The cover is then driven by its width
- * instead of its height, so it can never spill out of the viewport.
+ * Narrow screens: the columns stack, and the cover takes the height the controls
+ * leave, so the answer field stays on screen without scrolling.
+ *
+ * Not "orientation: portrait": the on-screen keyboard makes a phone wider than
+ * tall, which would flip the layout as soon as the player starts typing.
  */
-@media (max-width: 900px) {
+@media (max-width: 600px), (max-width: 900px) and (min-height: 501px) {
     .round {
-        grid-template-columns: 1fr;
-        gap: 1.25rem;
+        /* 22.5rem is everything but the cover: site header, gaps and controls. */
+        --stage-height: clamp(10rem, 100dvh - 22.5rem, 620px);
+
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
     }
+
+    body:has(.round) .site-header { position: static; }
+    body:has(.round) .site-main { padding-block: 0.75rem 1.5rem; }
 
     .round__panel {
         position: static;
+        gap: 0.6rem;
     }
 
-    .cover {
-        height: auto;
-        width: min(100%, calc(50dvh * 3 / 4));
+    .cover { max-width: 100%; }
+}
+
+/* A phone held sideways: the two columns stay, at the height there is. */
+@media (min-width: 601px) and (max-height: 500px) {
+    .round {
+        --stage-height: calc(100dvh - 1.5rem);
+
+        gap: 1.25rem;
+    }
+
+    body:has(.round) .site-header { position: static; }
+    body:has(.round) .site-main { padding-block: 0.75rem; }
+
+    .round__panel {
+        top: 0.75rem;
+        gap: 0.6rem;
     }
 }
 
@@ -335,6 +363,11 @@ body:has(.result) .site-main {
 
     .recap__status {
         grid-column: 2 / -1;
+    }
+
+    /* After the status in the markup, but next to the title on screen. */
+    .recap__points {
+        grid-area: 1 / 3;
     }
 
     .recap__title {

@@ -84,6 +84,16 @@
 }
 
 @media (width <= 560px) {
+    .leaderboard__table th,
+    .leaderboard__table td {
+        padding-inline: 0.6rem;
+    }
+
+    .leaderboard__rank { width: 3rem; }
+
+    /* A long nickname breaks rather than pushing the score off the screen. */
+    .leaderboard__player { overflow-wrap: anywhere; }
+
     .leaderboard__played {
         display: none;
     }
