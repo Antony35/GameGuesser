@@ -6,7 +6,7 @@ Une image masquée par 25 cases. Elles tombent une à une, à raison d'une toute
 seconde. Plus tu réponds tôt, plus tu marques — et à la vingt-cinquième case, l'image est
 entière et la manche ne vaut plus rien. Cinq manches par partie, un classement à la fin.
 
-Projet d'apprentissage Symfony 8.1 / PHP 8.4, dont l'architecture est l'objet autant que le
+Projet d'apprentissage Symfony 8.2 / PHP 8.4, dont l'architecture est l'objet autant que le
 jeu lui-même.
 
 ![img.png](docs/screenshot.png)

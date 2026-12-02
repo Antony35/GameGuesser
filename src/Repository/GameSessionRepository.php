@@ -32,7 +32,7 @@ class GameSessionRepository extends ServiceEntityRepository
             ->leftJoin('r.game', 'g')->addSelect('g')
             ->andWhere('s.id = :id')
             ->setParameter('id', $id)
-            ->orderBy('r.number', 'ASC')
+            ->orderBy('r.number', \SortDirection::Ascending)
             ->getQuery()
             ->getOneOrNullResult();
 
@@ -52,8 +52,8 @@ class GameSessionRepository extends ServiceEntityRepository
             ->leftJoin('s.rounds', 'r')->addSelect('r')
             ->andWhere('s.user = :user')
             ->setParameter('user', $user)
-            ->orderBy('s.startedAt', 'DESC')
-            ->addOrderBy('r.number', 'ASC')
+            ->orderBy('s.startedAt', \SortDirection::Descending)
+            ->addOrderBy('r.number', \SortDirection::Ascending)
             ->getQuery()
             ->setFirstResult(($page - 1) * $perPage)
             ->setMaxResults($perPage);
@@ -100,10 +100,10 @@ class GameSessionRepository extends ServiceEntityRepository
     {
         /** @var list<array{userId: int, nickname: string, bestScore: int|string, playedSessions: int|string}> $rows */
         $rows = $this->bestScoreQuery()
-            ->orderBy('bestScore', 'DESC')
+            ->orderBy('bestScore', \SortDirection::Descending)
             // Ties broken by nickname, so the order is stable from one page load
             // to the next rather than left to the database.
-            ->addOrderBy('u.nickname', 'ASC')
+            ->addOrderBy('u.nickname', \SortDirection::Ascending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();

@@ -143,13 +143,10 @@ final class PlayControllerTest extends DatabaseTestCase
     }
 
     /**
-     * The debt batch 4 introduced, now closed.
-     *
-     * A bad CSRF token raises an AuthenticationException, and the form_login
-     * entry point answered every one of those with a redirect to /login. The
-     * fetch() in reveal_controller.js followed it, got the login page with a
-     * 200, and died on response.json(). JsonAwareEntryPoint reads the Accept
-     * header the same fetch() already sends.
+     * A redirect to /login would be followed by the fetch() in
+     * reveal_controller.js, which would get the login page with a 200 and die on
+     * response.json(). Since Symfony 8.2 a bad token is a plain 403, no longer a
+     * request to authenticate.
      */
     public function testAnAnswerSentWithABadTokenGetsJsonAndNotTheLoginPage(): void
     {
@@ -165,7 +162,7 @@ final class PlayControllerTest extends DatabaseTestCase
 
         $response = $this->client->getResponse();
 
-        self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+        self::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
         self::assertJson((string) $response->getContent());
     }
 

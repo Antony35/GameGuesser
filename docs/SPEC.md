@@ -358,7 +358,7 @@ La règle vaut pour **tout balisage rendu par plus d'une page**, composant ou no
 | Brique | Version installée |
 |---|---|
 | PHP | ≥ 8.4 |
-| Symfony | **8.1** (pas une LTS — les LTS sont 6.4 / 7.4 ; le squelette installé est en 8.1) |
+| Symfony | **8.2** (pas une LTS — les LTS sont 6.4 / 7.4) |
 | Base de données | **PostgreSQL 16** (via `compose.yaml`, `DATABASE_URL` déjà configurée) |
 | ORM | Doctrine ORM 3.6 + DoctrineBundle 3.3 + Migrations 4.0 |
 | Templates | Twig 3 (+ `twig/extra-bundle`) |
@@ -543,7 +543,7 @@ contact, `object-fit` sur le récap.
   dans le panel.
 - ✅ `Genre` / `Platform` : vraies entités Doctrine en ManyToMany avec `Game`.
 - ✅ Priorité "aller plus loin" : panel admin + commande d'import RAWG.
-- ✅ Stack figée : Symfony 8.1, PHP 8.4, PostgreSQL 16, AssetMapper (cf. [§10](#10-stack-technique-état-réel-du-projet)).
+- ✅ Stack figée : Symfony 8.2, PHP 8.4, PostgreSQL 16, AssetMapper (cf. [§10](#10-stack-technique-état-réel-du-projet)).
 
 ## 15. Points encore ouverts
 

@@ -51,7 +51,7 @@ final class GameSession
      * @var Collection<int, Round>
      */
     #[ORM\OneToMany(targetEntity: Round::class, mappedBy: 'gameSession', cascade: ['persist'])]
-    #[ORM\OrderBy(['number' => 'ASC'])]
+    #[ORM\OrderBy(['number' => \SortDirection::Ascending])]
     public private(set) Collection $rounds;
 
     /** The instant comes from the caller: this entity never reads the clock. */

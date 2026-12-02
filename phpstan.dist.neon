@@ -9,9 +9,3 @@ parameters:
         - public/
         - src/
         - tests/
-    ignoreErrors:
-        # Overrides the private method of Symfony's KernelTrait, which calls it
-        # internally. PHPStan cannot see that link across the trait boundary.
-        -
-            message: '#Method App\\Kernel::getAllowedEnvs\(\) is unused\.#'
-            path: src/Kernel.php
