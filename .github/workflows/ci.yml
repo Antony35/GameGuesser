@@ -146,3 +146,17 @@ jobs:
 
       - name: Smoke test
         run: curl --fail --silent --show-error --output /dev/null https://gameguesser.alwaysdata.net/
+
+  release:
+    name: Release
+    # After the deploy: a version is only tagged once it is online.
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      # Keeps a release PR up to date (next version, CHANGELOG.md). Merging that PR
+      # creates the tag and the GitHub release.
+      - uses: googleapis/release-please-action@v5

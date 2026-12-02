@@ -11,6 +11,9 @@
 /.github/
 /.deployignore
 /renovate.json
+/release-please-config.json
+/.release-please-manifest.json
+/CHANGELOG.md
 
 # Development and tests
 /tests/

@@ -174,6 +174,11 @@ serveur, puis `cache:clear` et migrations par SSH.
 Le serveur garde seul son `.env.local` (secrets) et son `var/` (jaquettes, logs) : ils ne sont jamais
 envoyés ni effacés ([`.deployignore`](.deployignore)).
 
+Les versions sont calculées par [release-please](https://github.com/googleapis/release-please) à partir
+des préfixes de commit (`fix:` → correctif, `feat:` → mineure, `feat!:` → majeure). Après chaque
+déploiement, il tient à jour une PR de release ; la merger crée le tag, la release GitHub et le
+`CHANGELOG.md`.
+
 ---
 
 ## Aller plus loin
